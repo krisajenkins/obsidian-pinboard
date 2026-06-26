@@ -38,6 +38,11 @@
   let fitAllTrigger = $state(0);
   let relayoutTrigger = $state(0);
   let viewportCenterFn: (() => Position) | undefined;
+  let keydownHandler: ((e: KeyboardEvent) => void) | undefined;
+
+  function focusOnMount(node: HTMLElement) {
+    node.focus();
+  }
 
   let allCards = $derived(cardColumns.flat());
   let hiddenSet = $derived(new Set(graphData.hidden));
@@ -179,7 +184,14 @@
   }
 </script>
 
-<div class="graphs-root">
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="graphs-root"
+  role="application"
+  tabindex="-1"
+  onkeydown={(e) => keydownHandler?.(e)}
+  use:focusOnMount
+>
   <div class="graphs-toolbar">
     <span class="graphs-toolbar-title">{file.basename}</span>
     <span class="graphs-toolbar-spacer"></span>
@@ -203,6 +215,7 @@
       {fitAllTrigger}
       {relayoutTrigger}
       getViewportCenter={(fn) => (viewportCenterFn = fn)}
+      getKeydownHandler={(fn) => (keydownHandler = fn)}
       onaddedge={handleAddEdge}
       onremoveedge={handleRemoveEdge}
       ontogglepin={handleTogglePin}

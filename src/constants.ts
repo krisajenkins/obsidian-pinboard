@@ -21,6 +21,10 @@ export const NODE_MARGIN = 48;
 export const LAYOUT_ITERATIONS = 60;
 export const RELAYOUT_ANIM_MS = 650;
 
+// After a relayout, separate connected clusters by at least this gap so they
+// never interleave, tiling them into a roughly window-shaped arrangement.
+export const CLUSTER_GUTTER = 160;
+
 // Persistence
 export const SAVE_DEBOUNCE_MS = 500;
 export const SIDECAR_EXTENSION = ".graph.json";

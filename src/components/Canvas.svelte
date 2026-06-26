@@ -1,16 +1,18 @@
 <script lang="ts">
-  import { Platform, type App } from "obsidian";
+  import { Platform, setIcon, type App } from "obsidian";
   import { onDestroy } from "svelte";
   import { fade } from "svelte/transition";
   import {
     CARD_HEIGHT,
     CARD_WIDTH,
+    CLUSTER_GUTTER,
     MAX_SCALE,
     MIN_SCALE,
     PAN_STEP,
     RELAYOUT_ANIM_MS,
   } from "../constants";
   import { computeLayout } from "../cola-layout";
+  import { packComponents, type Size } from "../cluster-pack";
   import { dispatchKeymap, type Keymap } from "../keymap";
   import type { Card, CardPositions, Edge, Position, Viewport } from "../types";
   import CardView from "./CardView.svelte";
@@ -27,6 +29,7 @@
     fitAllTrigger?: number;
     relayoutTrigger?: number;
     getViewportCenter?: (fn: () => Position) => void;
+    getKeydownHandler?: (fn: (e: KeyboardEvent) => void) => void;
     onaddedge?: (detail: { a: string; b: string }) => void;
     onremoveedge?: (detail: { a: string; b: string }) => void;
     ontogglepin?: (detail: { heading: string }) => void;
@@ -47,6 +50,7 @@
     fitAllTrigger = 0,
     relayoutTrigger = 0,
     getViewportCenter,
+    getKeydownHandler,
     onaddedge,
     onremoveedge,
     ontogglepin,
@@ -120,9 +124,55 @@
     rafId = requestAnimationFrame(step);
   }
 
+  function boundingBox(positions: CardPositions) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const card of cards) {
+      const p = positions[card.heading];
+      if (!p) continue;
+      const { w, h } = cardSize(card.heading);
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x + w);
+      maxY = Math.max(maxY, p.y + h);
+    }
+    return minX === Infinity ? null : { minX, minY, maxX, maxY };
+  }
+
+  /** Shift every position so the layout's bounding box is centred on (cx, cy). */
+  function recenter(positions: CardPositions, cx: number, cy: number): CardPositions {
+    const box = boundingBox(positions);
+    if (!box) return positions;
+    const dx = cx - (box.minX + box.maxX) / 2;
+    const dy = cy - (box.minY + box.maxY) / 2;
+    const out: CardPositions = {};
+    for (const h in positions) out[h] = { x: positions[h].x + dx, y: positions[h].y + dy };
+    return out;
+  }
+
   function relayout() {
     if (cards.length === 0) return;
-    const target = computeLayout(cards, cardHeights, edges, displayPositions, pinned);
+    let target = computeLayout(cards, cardHeights, edges, displayPositions, pinned);
+    // Pinned cards are the anchor; only repack/recentre when nothing is pinned.
+    // Otherwise: tile connected clusters apart (so they don't interleave) into
+    // a roughly window-shaped arrangement, then pull it back to the middle of
+    // the view so repeated relayouts don't let clusters drift away.
+    if (pinned.size === 0) {
+      const sizes: Record<string, Size> = {};
+      for (const card of cards) sizes[card.heading] = cardSize(card.heading);
+      const aspect =
+        viewportWidth > 0 && viewportHeight > 0 ? viewportWidth / viewportHeight : 1;
+      target = packComponents(
+        cards.map((c) => c.heading),
+        target,
+        sizes,
+        edges,
+        aspect,
+        CLUSTER_GUTTER,
+      );
+      const cx = (viewportWidth / 2 - offsetX) / scale;
+      const cy = (viewportHeight / 2 - offsetY) / scale;
+      target = recenter(target, cx, cy);
+    }
     animateTo(target);
     onpositionschange?.(target);
   }
@@ -389,8 +439,16 @@
     dispatchKeymap(canvasKeymap, e);
   }
 
-  function focusOnMount(node: HTMLElement) {
-    node.focus();
+  // Expose the key handler to the parent so it can be attached at the whole-view
+  // root. That way the shortcuts fire no matter where focus sits inside the view
+  // (canvas, a card, or a toolbar button), not only when the viewport is focused.
+  $effect(() => {
+    getKeydownHandler?.(handleKeyDown);
+  });
+
+  /** Render a lucide icon into an element (perfectly centrable via flexbox). */
+  function icon(node: HTMLElement, name: string) {
+    setIcon(node, name);
   }
 </script>
 
@@ -408,8 +466,6 @@
   onpointerup={handlePointerUp}
   onpointercancel={handlePointerUp}
   onlostpointercapture={handlePointerUp}
-  onkeydown={handleKeyDown}
-  use:focusOnMount
   role="application"
   tabindex="-1"
 >
@@ -432,12 +488,14 @@
       <button
         class="graphs-edge-delete"
         style="left: {g.mx * scale + offsetX}px; top: {g.my * scale + offsetY}px"
+        onpointerdown={(e) => e.stopPropagation()}
         onpointerenter={() => hoverEdge(i)}
         onpointerleave={unhoverEdge}
         onclick={() => deleteEdge(g.edge)}
         title="Delete link"
         aria-label="Delete link"
-      >&times;</button>
+        use:icon={"x"}
+      ></button>
     {/if}
   {/each}
 
