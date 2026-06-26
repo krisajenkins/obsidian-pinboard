@@ -513,7 +513,7 @@
         { key: "drag card", description: "Draw a link to another card" },
         {
           key: (Platform.isMacOS ? "Cmd" : "Ctrl") + "+drag card",
-          description: "Move card to a fixed spot (pins it)",
+          description: "Move card to a fixed spot (anchors it for the next relayout)",
         },
         { key: (Platform.isMacOS ? "Cmd" : "Ctrl") + "+wheel", description: "Zoom" },
         { key: "drag bg", description: "Pan" },

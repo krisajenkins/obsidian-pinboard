@@ -17,7 +17,6 @@
     defaultData,
     hideCard,
     removeEdge,
-    setPinned,
     showCard,
     togglePinned,
   } from "../pinboard-store";
@@ -64,7 +63,12 @@
   let hiddenSet = $derived(new Set(pinboardData.hidden));
   let visibleCards = $derived(allCards.filter((c) => !hiddenSet.has(c.heading)));
   let inboxCards = $derived(allCards.filter((c) => hiddenSet.has(c.heading)));
-  let pinnedSet = $derived(new Set(pinboardData.pinned));
+
+  // Headings pinned only for the *next* relayout (via Cmd/Ctrl-drag). They
+  // anchor that one pass, then `handlePositionsChange` clears them so the card
+  // reverts to its stored pinned state. Not persisted to the sidecar.
+  let pendingPins = $state(new Set<string>());
+  let pinnedSet = $derived(new Set([...pinboardData.pinned, ...pendingPins]));
 
   // ----- Loading & sync -----
 
@@ -175,17 +179,28 @@
   }
 
   function handleTogglePin(detail: { heading: string }) {
-    update((d) => togglePinned(d, detail.heading));
+    const heading = detail.heading;
+    // A card pinned only for the pending relayout shows the pin icon as "on";
+    // clicking it should release that transient pin rather than flip the stored
+    // state on (which would make it permanent — the opposite of the icon).
+    if (pendingPins.has(heading) && !pinboardData.pinned.includes(heading)) {
+      const next = new Set(pendingPins);
+      next.delete(heading);
+      pendingPins = next;
+      return;
+    }
+    update((d) => togglePinned(d, heading));
   }
 
-  // Cmd/Ctrl-dragging a card drops it at a fixed spot and pins it there.
+  // Cmd/Ctrl-dragging a card drops it at a fixed spot and pins it for the next
+  // relayout only; the pass anchors on it, then it reverts to its stored pinned
+  // state (see `pendingPins` / `handlePositionsChange`).
   function handleMoveCard(detail: { heading: string; position: Position }) {
-    update((d) =>
-      setPinned(
-        { ...d, positions: { ...d.positions, [detail.heading]: detail.position } },
-        detail.heading,
-      ),
-    );
+    update((d) => ({
+      ...d,
+      positions: { ...d.positions, [detail.heading]: detail.position },
+    }));
+    pendingPins = new Set(pendingPins).add(detail.heading);
   }
 
   function handleRemoveCard(detail: { heading: string }) {
@@ -194,6 +209,9 @@
 
   function handlePositionsChange(positions: CardPositions) {
     update((d) => ({ ...d, positions: { ...d.positions, ...positions } }));
+    // A relayout just ran (this fires only from `relayout()`); the pending pins
+    // have served as anchors for that pass, so release them now.
+    if (pendingPins.size > 0) pendingPins = new Set();
   }
 
   function handleViewportChange(viewport: Viewport) {
