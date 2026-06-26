@@ -1,0 +1,215 @@
+<script lang="ts">
+  import type { App, TFile } from "obsidian";
+  import { onMount, onDestroy } from "svelte";
+  import { parseCards } from "../card-parser";
+  import {
+    COL_SPACING,
+    GRID_COLS,
+    ORIGIN_X,
+    ORIGIN_Y,
+    ROW_HEIGHT,
+    SAVE_DEBOUNCE_MS,
+  } from "../constants";
+  import {
+    GraphStore,
+    addEdge,
+    defaultData,
+    hideCard,
+    removeEdge,
+    showCard,
+    togglePinned,
+  } from "../graph-store";
+  import type { Card, CardPositions, GraphData, Position, Viewport } from "../types";
+  import Canvas from "./Canvas.svelte";
+  import Inbox from "./Inbox.svelte";
+
+  interface Props {
+    app: App;
+    file: TFile;
+    fileVersion?: number;
+  }
+
+  let { app, file, fileVersion = 0 }: Props = $props();
+
+  const store = new GraphStore(app);
+
+  let cardColumns = $state<Card[][]>([]);
+  let graphData = $state.raw<GraphData>(defaultData());
+  let fitAllTrigger = $state(0);
+  let relayoutTrigger = $state(0);
+  let viewportCenterFn: (() => Position) | undefined;
+
+  let allCards = $derived(cardColumns.flat());
+  let hiddenSet = $derived(new Set(graphData.hidden));
+  let visibleCards = $derived(allCards.filter((c) => !hiddenSet.has(c.heading)));
+  let inboxCards = $derived(allCards.filter((c) => hiddenSet.has(c.heading)));
+  let pinnedSet = $derived(new Set(graphData.pinned));
+
+  // ----- Loading & sync -----
+
+  onMount(async () => {
+    await loadCards();
+    let data = await store.load(file.path);
+    data = seedMissing(data, visibleCards);
+    graphData = data;
+    fitAllTrigger++;
+    save();
+  });
+
+  onDestroy(() => {
+    if (saveTimer !== undefined) clearTimeout(saveTimer);
+  });
+
+  // Re-parse when the markdown file changes externally.
+  $effect(() => {
+    if (fileVersion > 0) queueMicrotask(reloadCards);
+  });
+
+  async function loadCards() {
+    const content = await app.vault.cachedRead(file);
+    cardColumns = parseCards(content);
+  }
+
+  async function reloadCards() {
+    const oldHeadings = new Set(allCards.map((c) => c.heading));
+    await loadCards();
+    const newHeadings = new Set(allCards.map((c) => c.heading));
+
+    const removed = [...oldHeadings].filter((h) => !newHeadings.has(h));
+    const added = [...newHeadings].filter((h) => !oldHeadings.has(h));
+
+    let data = graphData;
+    if (removed.length === 1 && added.length === 1) {
+      data = store.renameHeading(data, removed[0], added[0]);
+    }
+    data = store.pruneDeleted(data, allCards.map((c) => c.heading));
+    data = seedMissing(data, visibleCards);
+    graphData = data;
+    save();
+  }
+
+  /** Give every on-board card without a stored position a grid slot. */
+  function seedMissing(data: GraphData, cards: Card[]): GraphData {
+    const positions: CardPositions = { ...data.positions };
+    let i = 0;
+    for (const card of cards) {
+      if (positions[card.heading]) continue;
+      const col = i % GRID_COLS;
+      const row = Math.floor(i / GRID_COLS);
+      positions[card.heading] = {
+        x: ORIGIN_X + col * COL_SPACING,
+        y: ORIGIN_Y + row * ROW_HEIGHT,
+      };
+      i++;
+    }
+    return { ...data, positions };
+  }
+
+  // ----- Persistence -----
+
+  let saveTimer: number | undefined;
+  function save() {
+    if (saveTimer !== undefined) clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => store.save(file.path, graphData), SAVE_DEBOUNCE_MS);
+  }
+
+  function update(fn: (data: GraphData) => GraphData) {
+    graphData = fn(graphData);
+    save();
+  }
+
+  // ----- Canvas callbacks -----
+
+  function handleAddEdge(detail: { a: string; b: string }) {
+    update((d) => addEdge(d, detail.a, detail.b));
+  }
+
+  function handleRemoveEdge(detail: { a: string; b: string }) {
+    update((d) => removeEdge(d, detail.a, detail.b));
+  }
+
+  function handleTogglePin(detail: { heading: string }) {
+    update((d) => togglePinned(d, detail.heading));
+  }
+
+  function handleRemoveCard(detail: { heading: string }) {
+    update((d) => hideCard(d, detail.heading));
+  }
+
+  function handlePositionsChange(positions: CardPositions) {
+    update((d) => ({ ...d, positions: { ...d.positions, ...positions } }));
+  }
+
+  function handleViewportChange(viewport: Viewport) {
+    update((d) => ({ ...d, viewport }));
+  }
+
+  async function handleInspect(detail: { heading: string; line: number }) {
+    const leaf = app.workspace.getLeaf("tab");
+    await leaf.openFile(file, { eState: { line: detail.line } });
+  }
+
+  // ----- Inbox callbacks -----
+
+  function placeCard(heading: string) {
+    const center = viewportCenterFn?.();
+    update((d) => showCard(d, heading, center ?? undefined));
+  }
+
+  function placeAll() {
+    update((d) => seedMissing({ ...d, hidden: [] }, allCards));
+  }
+
+  function removeAll() {
+    update((d) => {
+      let next = d;
+      for (const card of visibleCards) next = hideCard(next, card.heading);
+      return next;
+    });
+  }
+
+  // ----- Toolbar -----
+
+  function fitAll() {
+    fitAllTrigger++;
+  }
+
+  function triggerRelayout() {
+    relayoutTrigger++;
+  }
+</script>
+
+<div class="graphs-root">
+  <div class="graphs-toolbar">
+    <span class="graphs-toolbar-title">{file.basename}</span>
+    <span class="graphs-toolbar-spacer"></span>
+    <button class="graphs-toolbar-btn" onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
+    <button class="graphs-toolbar-btn" onclick={fitAll} title="Fit all cards (f)">Fit</button>
+  </div>
+
+  <Inbox cards={inboxCards} onplace={placeCard} onplaceall={placeAll} onremoveall={removeAll} />
+
+  {#if allCards.length === 0}
+    <div class="graphs-empty">No cards. Separate sections with <code>---</code> to create cards.</div>
+  {:else}
+    <Canvas
+      {app}
+      cards={visibleCards}
+      sourcePath={file.path}
+      positions={graphData.positions}
+      edges={graphData.edges}
+      pinned={pinnedSet}
+      viewport={graphData.viewport}
+      {fitAllTrigger}
+      {relayoutTrigger}
+      getViewportCenter={(fn) => (viewportCenterFn = fn)}
+      onaddedge={handleAddEdge}
+      onremoveedge={handleRemoveEdge}
+      ontogglepin={handleTogglePin}
+      onremovecard={handleRemoveCard}
+      oninspect={handleInspect}
+      onpositionschange={handlePositionsChange}
+      onviewportchange={handleViewportChange}
+    />
+  {/if}
+</div>

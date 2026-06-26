@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-graphs",
+  "name": "Graphs",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Turn markdown headings into cards on a force-directed pinboard. Draw links between cards and let the layout pull related ideas together.",
+  "author": "Kris Jenkins",
+  "isDesktopOnly": false
+}

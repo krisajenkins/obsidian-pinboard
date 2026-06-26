@@ -1,0 +1,501 @@
+<script lang="ts">
+  import { Platform, type App } from "obsidian";
+  import { onDestroy } from "svelte";
+  import { fade } from "svelte/transition";
+  import {
+    CARD_HEIGHT,
+    CARD_WIDTH,
+    MAX_SCALE,
+    MIN_SCALE,
+    PAN_STEP,
+    RELAYOUT_ANIM_MS,
+  } from "../constants";
+  import { computeLayout } from "../cola-layout";
+  import { dispatchKeymap, type Keymap } from "../keymap";
+  import type { Card, CardPositions, Edge, Position, Viewport } from "../types";
+  import CardView from "./CardView.svelte";
+  import KeyboardHelp from "./KeyboardHelp.svelte";
+
+  interface Props {
+    app: App;
+    cards: Card[];
+    sourcePath: string;
+    positions?: CardPositions;
+    edges?: Edge[];
+    pinned?: Set<string>;
+    viewport?: Viewport;
+    fitAllTrigger?: number;
+    relayoutTrigger?: number;
+    getViewportCenter?: (fn: () => Position) => void;
+    onaddedge?: (detail: { a: string; b: string }) => void;
+    onremoveedge?: (detail: { a: string; b: string }) => void;
+    ontogglepin?: (detail: { heading: string }) => void;
+    onremovecard?: (detail: { heading: string }) => void;
+    oninspect?: (detail: { heading: string; line: number }) => void;
+    onpositionschange?: (positions: CardPositions) => void;
+    onviewportchange?: (viewport: Viewport) => void;
+  }
+
+  let {
+    app,
+    cards,
+    sourcePath,
+    positions = {},
+    edges = [],
+    pinned = new Set(),
+    viewport,
+    fitAllTrigger = 0,
+    relayoutTrigger = 0,
+    getViewportCenter,
+    onaddedge,
+    onremoveedge,
+    ontogglepin,
+    onremovecard,
+    oninspect,
+    onpositionschange,
+    onviewportchange,
+  }: Props = $props();
+
+  let offsetX = $state(viewport?.offsetX ?? 0);
+  let offsetY = $state(viewport?.offsetY ?? 0);
+  let scale = $state(viewport?.scale ?? 1);
+
+  let isPanning = $state(false);
+  let panStartX = 0;
+  let panStartY = 0;
+  let smoothTransition = $state(false);
+  let showHelp = $state(false);
+
+  let viewportEl: HTMLDivElement;
+  let viewportWidth = $state(0);
+  let viewportHeight = $state(0);
+
+  let cardHeights = $state<Record<string, number>>({});
+
+  function handleHeight(detail: { heading: string; height: number }) {
+    cardHeights[detail.heading] = detail.height;
+  }
+
+  // ----- Position display & relayout animation -----
+
+  let displayPositions = $state<CardPositions>({});
+  let animating = false;
+  let rafId: number | undefined;
+
+  // Mirror incoming positions onto the display layer, except while a relayout
+  // animation is running (the animation owns displayPositions during that time).
+  $effect(() => {
+    const p = positions;
+    if (!animating) displayPositions = { ...p };
+  });
+
+  function easeInOut(t: number): number {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function animateTo(target: CardPositions) {
+    const from: CardPositions = { ...displayPositions };
+    const startTime = performance.now();
+    animating = true;
+    if (rafId !== undefined) cancelAnimationFrame(rafId);
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / RELAYOUT_ANIM_MS);
+      const e = easeInOut(t);
+      const next: CardPositions = {};
+      for (const h in target) {
+        const a = from[h] ?? target[h];
+        const b = target[h];
+        next[h] = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+      }
+      displayPositions = next;
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        displayPositions = { ...target };
+        animating = false;
+        rafId = undefined;
+      }
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function relayout() {
+    if (cards.length === 0) return;
+    const target = computeLayout(cards, cardHeights, edges, displayPositions, pinned);
+    animateTo(target);
+    onpositionschange?.(target);
+  }
+
+  let lastRelayoutTrigger = $state(0);
+  $effect(() => {
+    if (relayoutTrigger !== lastRelayoutTrigger) {
+      lastRelayoutTrigger = relayoutTrigger;
+      relayout();
+    }
+  });
+
+  // ----- Geometry helpers -----
+
+  function cardSize(heading: string): { w: number; h: number } {
+    return { w: CARD_WIDTH, h: cardHeights[heading] ?? CARD_HEIGHT };
+  }
+
+  function cardCenter(heading: string): Position | null {
+    const pos = displayPositions[heading];
+    if (!pos) return null;
+    const { w, h } = cardSize(heading);
+    return { x: pos.x + w / 2, y: pos.y + h / 2 };
+  }
+
+  function screenToCanvas(clientX: number, clientY: number): Position {
+    const rect = viewportEl.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - offsetX) / scale,
+      y: (clientY - rect.top - offsetY) / scale,
+    };
+  }
+
+  function cardAt(clientX: number, clientY: number): string | null {
+    const p = screenToCanvas(clientX, clientY);
+    for (const card of cards) {
+      const pos = displayPositions[card.heading];
+      if (!pos) continue;
+      const { w, h } = cardSize(card.heading);
+      if (p.x >= pos.x && p.x <= pos.x + w && p.y >= pos.y && p.y <= pos.y + h) {
+        return card.heading;
+      }
+    }
+    return null;
+  }
+
+  // ----- Edge geometry (for rendering) -----
+
+  let visibleHeadings = $derived(new Set(cards.map((c) => c.heading)));
+
+  let edgeGeometry = $derived.by(() => {
+    const result: {
+      edge: Edge;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      mx: number;
+      my: number;
+    }[] = [];
+    for (const edge of edges) {
+      const [a, b] = edge;
+      if (!visibleHeadings.has(a) || !visibleHeadings.has(b)) continue;
+      const ca = cardCenter(a);
+      const cb = cardCenter(b);
+      if (!ca || !cb) continue;
+      result.push({
+        edge,
+        x1: ca.x,
+        y1: ca.y,
+        x2: cb.x,
+        y2: cb.y,
+        mx: (ca.x + cb.x) / 2,
+        my: (ca.y + cb.y) / 2,
+      });
+    }
+    return result;
+  });
+
+  // ----- Link drag (drawing a string from one card to another) -----
+
+  let linking = $state<{ source: string; x: number; y: number } | null>(null);
+
+  function handleLinkDrag(detail: { heading: string; clientX: number; clientY: number }) {
+    const p = screenToCanvas(detail.clientX, detail.clientY);
+    linking = { source: detail.heading, x: p.x, y: p.y };
+  }
+
+  function handleLinkDrop(detail: { heading: string; clientX: number; clientY: number }) {
+    if (linking) {
+      const target = cardAt(detail.clientX, detail.clientY);
+      if (target && target !== detail.heading) {
+        onaddedge?.({ a: detail.heading, b: target });
+      }
+    }
+    linking = null;
+  }
+
+  function handleLinkCancel() {
+    linking = null;
+  }
+
+  let linkSourceCenter = $derived(linking ? cardCenter(linking.source) : null);
+
+  // ----- Edge hover / delete -----
+
+  let hoveredEdge = $state<number | null>(null);
+  let clearTimer: number | undefined;
+
+  function hoverEdge(i: number) {
+    if (clearTimer !== undefined) {
+      clearTimeout(clearTimer);
+      clearTimer = undefined;
+    }
+    hoveredEdge = i;
+  }
+
+  function unhoverEdge() {
+    if (clearTimer !== undefined) clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(() => {
+      hoveredEdge = null;
+      clearTimer = undefined;
+    }, 140);
+  }
+
+  function deleteEdge(edge: Edge) {
+    hoveredEdge = null;
+    onremoveedge?.({ a: edge[0], b: edge[1] });
+  }
+
+  // ----- Pan / zoom -----
+
+  function handleWheel(e: WheelEvent) {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const cursorX = e.clientX - rect.left;
+      const cursorY = e.clientY - rect.top;
+      const newScale = clamp(scale * (1 - e.deltaY * 0.005), MIN_SCALE, MAX_SCALE);
+      offsetX = cursorX - (cursorX - offsetX) * (newScale / scale);
+      offsetY = cursorY - (cursorY - offsetY) * (newScale / scale);
+      scale = newScale;
+    } else {
+      offsetX -= e.deltaX;
+      offsetY -= e.deltaY;
+    }
+  }
+
+  function handlePointerDown(e: PointerEvent) {
+    if (e.button !== 0 && e.button !== 1) return;
+    e.preventDefault();
+    isPanning = true;
+    panStartX = e.clientX - offsetX;
+    panStartY = e.clientY - offsetY;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  function handlePointerMove(e: PointerEvent) {
+    if (!isPanning) return;
+    offsetX = e.clientX - panStartX;
+    offsetY = e.clientY - panStartY;
+  }
+
+  function handlePointerUp() {
+    isPanning = false;
+  }
+
+  function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  // ----- Fit to view -----
+
+  function fitCards() {
+    const vw = viewportEl?.clientWidth ?? viewportWidth;
+    const vh = viewportEl?.clientHeight ?? viewportHeight;
+    if (cards.length === 0 || vw <= 0 || vh <= 0) return;
+
+    const PADDING = 60;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const card of cards) {
+      const pos = displayPositions[card.heading];
+      if (!pos) continue;
+      const { w, h } = cardSize(card.heading);
+      minX = Math.min(minX, pos.x);
+      minY = Math.min(minY, pos.y);
+      maxX = Math.max(maxX, pos.x + w);
+      maxY = Math.max(maxY, pos.y + h);
+    }
+    if (minX === Infinity) return;
+
+    const boxWidth = maxX - minX + PADDING * 2;
+    const boxHeight = maxY - minY + PADDING * 2;
+    const fitScale = clamp(Math.min(vw / boxWidth, vh / boxHeight), MIN_SCALE, MAX_SCALE);
+    smoothTransition = true;
+    scale = fitScale;
+    offsetX = (vw - boxWidth * fitScale) / 2 - (minX - PADDING) * fitScale;
+    offsetY = (vh - boxHeight * fitScale) / 2 - (minY - PADDING) * fitScale;
+  }
+
+  // On the initial trigger, restore a saved viewport if we have one; otherwise
+  // fit everything. Subsequent triggers (the "Fit" button / `f`) always fit.
+  let lastFitAllTrigger = $state(0);
+  let firstFit = true;
+  $effect(() => {
+    if (fitAllTrigger !== lastFitAllTrigger) {
+      lastFitAllTrigger = fitAllTrigger;
+      if (firstFit && viewport) {
+        smoothTransition = true;
+        offsetX = viewport.offsetX;
+        offsetY = viewport.offsetY;
+        scale = viewport.scale;
+      } else {
+        fitCards();
+      }
+      firstFit = false;
+      viewportReady = true;
+    }
+  });
+
+  // ----- Viewport persistence -----
+
+  let viewportReady = false;
+  let viewportTimer: number | undefined;
+  $effect(() => {
+    const vp: Viewport = { offsetX, offsetY, scale };
+    if (!viewportReady) return;
+    if (viewportTimer !== undefined) clearTimeout(viewportTimer);
+    viewportTimer = window.setTimeout(() => onviewportchange?.(vp), 300);
+  });
+
+  function viewportCenter(): Position {
+    const vw = viewportEl?.clientWidth ?? viewportWidth;
+    const vh = viewportEl?.clientHeight ?? viewportHeight;
+    return {
+      x: (vw / 2 - offsetX) / scale - CARD_WIDTH / 2,
+      y: (vh / 2 - offsetY) / scale - CARD_HEIGHT / 2,
+    };
+  }
+
+  $effect(() => {
+    getViewportCenter?.(viewportCenter);
+  });
+
+  onDestroy(() => {
+    if (rafId !== undefined) cancelAnimationFrame(rafId);
+    if (viewportTimer !== undefined) clearTimeout(viewportTimer);
+    if (clearTimer !== undefined) clearTimeout(clearTimer);
+  });
+
+  // ----- Keyboard -----
+
+  export const canvasKeymap: Keymap = new Map([
+    ["f", { description: "Fit all cards to the window", handler() { fitCards(); } }],
+    ["r", { description: "Relayout (force-directed)", handler() { relayout(); } }],
+    ["arrowleft", { description: "Pan left", handler(e) { e.preventDefault(); offsetX += PAN_STEP; } }],
+    ["arrowright", { description: "Pan right", handler(e) { e.preventDefault(); offsetX -= PAN_STEP; } }],
+    ["arrowup", { description: "Pan up", handler(e) { e.preventDefault(); offsetY += PAN_STEP; } }],
+    ["arrowdown", { description: "Pan down", handler(e) { e.preventDefault(); offsetY -= PAN_STEP; } }],
+    ["shift+?", { description: "Toggle keyboard shortcuts", handler() { showHelp = !showHelp; } }],
+  ]);
+
+  function handleKeyDown(e: KeyboardEvent) {
+    dispatchKeymap(canvasKeymap, e);
+  }
+
+  function focusOnMount(node: HTMLElement) {
+    node.focus();
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="graphs-viewport"
+  bind:this={viewportEl}
+  bind:clientWidth={viewportWidth}
+  bind:clientHeight={viewportHeight}
+  class:graphs-panning={isPanning}
+  class:graphs-linking={linking !== null}
+  onwheel={handleWheel}
+  onpointerdown={handlePointerDown}
+  onpointermove={handlePointerMove}
+  onpointerup={handlePointerUp}
+  onpointercancel={handlePointerUp}
+  onlostpointercapture={handlePointerUp}
+  onkeydown={handleKeyDown}
+  use:focusOnMount
+  role="application"
+  tabindex="-1"
+>
+  {#if showHelp}
+    <KeyboardHelp
+      keymaps={[canvasKeymap]}
+      extraHints={[
+        { key: "drag card", description: "Draw a link to another card" },
+        { key: (Platform.isMacOS ? "Cmd" : "Ctrl") + "+wheel", description: "Zoom" },
+        { key: "drag bg", description: "Pan" },
+        { key: "dbl-click", description: "Jump to section in document" },
+      ]}
+      onclose={() => { showHelp = false; }}
+    />
+  {/if}
+
+  <!-- HTML delete handles, in viewport (screen) space so they stay a constant size -->
+  {#each edgeGeometry as g, i}
+    {#if hoveredEdge === i}
+      <button
+        class="graphs-edge-delete"
+        style="left: {g.mx * scale + offsetX}px; top: {g.my * scale + offsetY}px"
+        onpointerenter={() => hoverEdge(i)}
+        onpointerleave={unhoverEdge}
+        onclick={() => deleteEdge(g.edge)}
+        title="Delete link"
+        aria-label="Delete link"
+      >&times;</button>
+    {/if}
+  {/each}
+
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="graphs-canvas"
+    class:smooth-transition={smoothTransition}
+    style="transform: translate({offsetX}px, {offsetY}px) scale({scale}); transform-origin: 0 0"
+    ontransitionend={() => { smoothTransition = false; }}
+  >
+    <svg class="graphs-edges" width="1" height="1">
+      {#each edgeGeometry as g, i}
+        <g
+          class="graphs-edge"
+          class:graphs-edge-hovered={hoveredEdge === i}
+          role="presentation"
+          onpointerenter={() => hoverEdge(i)}
+          onpointerleave={unhoverEdge}
+        >
+          <line
+            class="graphs-edge-hit"
+            x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
+          />
+          <line
+            class="graphs-edge-line"
+            x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
+          />
+        </g>
+      {/each}
+      {#if linking && linkSourceCenter}
+        <line
+          class="graphs-edge-rubber"
+          x1={linkSourceCenter.x} y1={linkSourceCenter.y}
+          x2={linking.x} y2={linking.y}
+        />
+      {/if}
+    </svg>
+
+    {#each cards as card (card.line)}
+      <div transition:fade={{ duration: 150 }}>
+        <CardView
+          {app}
+          {card}
+          {sourcePath}
+          {scale}
+          x={displayPositions[card.heading]?.x ?? 0}
+          y={displayPositions[card.heading]?.y ?? 0}
+          pinned={pinned.has(card.heading)}
+          linkActive={linking !== null && linking.source !== card.heading}
+          onlinkdrag={handleLinkDrag}
+          onlinkdrop={handleLinkDrop}
+          onlinkcancel={handleLinkCancel}
+          oninspect={oninspect}
+          ontogglepin={ontogglepin}
+          onremove={onremovecard}
+          onheight={handleHeight}
+        />
+      </div>
+    {/each}
+  </div>
+</div>

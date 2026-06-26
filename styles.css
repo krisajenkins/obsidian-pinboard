@@ -1,0 +1,423 @@
+.graphs-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.graphs-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--text-normal);
+  background: var(--background-primary);
+}
+
+.graphs-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+}
+
+/* Toolbar */
+.graphs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  flex-shrink: 0;
+}
+
+.graphs-toolbar-title {
+  font-weight: 600;
+  font-size: 0.9em;
+  color: var(--text-normal);
+}
+
+.graphs-toolbar-spacer {
+  flex: 1;
+}
+
+.graphs-toolbar-btn {
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 0.8em;
+  background: none;
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+/* Viewport: clips the canvas, fills the view */
+.graphs-viewport {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background-image: radial-gradient(
+    circle,
+    var(--background-modifier-border) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+  outline: none;
+}
+
+.graphs-viewport.graphs-panning {
+  cursor: grabbing;
+}
+
+.graphs-viewport.graphs-linking {
+  cursor: crosshair;
+}
+
+/* Canvas: holds cards + edges, transformed for pan/zoom */
+.graphs-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+
+  &.smooth-transition {
+    transition: transform 0.4s ease-out;
+  }
+}
+
+/* Edges (SVG layer, drawn beneath the cards) */
+.graphs-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.graphs-edge {
+  pointer-events: stroke;
+}
+
+.graphs-edge-line {
+  stroke: var(--color-red, #d64541);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* Fat invisible line to make the thin string easy to hover */
+.graphs-edge-hit {
+  stroke: transparent;
+  stroke-width: 18px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.graphs-edge-hovered .graphs-edge-line {
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 2px var(--color-red, #d64541));
+}
+
+/* Rubber-band line while drawing a new link */
+.graphs-edge-rubber {
+  stroke: var(--color-red, #d64541);
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+/* Edge delete handle — HTML, positioned in screen space (constant size) */
+.graphs-edge-delete {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--color-red, #d64541);
+  background: var(--background-primary);
+  color: var(--color-red, #d64541);
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  z-index: 50;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+
+  &:hover {
+    background: var(--color-red, #d64541);
+    color: var(--text-on-accent, #fff);
+  }
+}
+
+/* Card */
+.graphs-card {
+  position: absolute;
+  width: 320px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  cursor: grab;
+  z-index: 2;
+
+  &:not(.graphs-card-pinned):hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  }
+
+  &.graphs-card-linking {
+    cursor: crosshair;
+    z-index: 100;
+  }
+
+  /* Highlight valid drop targets while a link is being drawn */
+  &.graphs-card-link-active:hover {
+    border-color: var(--color-red, #d64541);
+    box-shadow: 0 0 0 2px var(--color-red, #d64541);
+  }
+
+  &.graphs-card-pinned {
+    border-color: var(--interactive-accent);
+    box-shadow: 0 0 0 1px var(--interactive-accent);
+  }
+}
+
+.graphs-card-heading {
+  position: relative;
+  padding: 8px 30px 4px 30px;
+  border-bottom: 1px solid var(--background-modifier-border);
+
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    font-size: 1em;
+    color: var(--text-normal);
+  }
+}
+
+/* Pin (top-left) and remove (top-right) buttons share a faint, hover-reveal style */
+.graphs-card-pin,
+.graphs-card-remove {
+  position: absolute;
+  top: 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0;
+  z-index: 3;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+
+  & :global(svg) {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+
+.graphs-card-pin {
+  left: 4px;
+}
+
+.graphs-card-remove {
+  right: 4px;
+}
+
+.graphs-card:hover .graphs-card-pin,
+.graphs-card:hover .graphs-card-remove {
+  opacity: 1;
+}
+
+/* A pinned card always shows its (accented) pin */
+.graphs-card-pin-on {
+  opacity: 1;
+  color: var(--interactive-accent);
+}
+
+/* Visual weight by heading level */
+.graphs-level-2 {
+  border-left: 3px solid var(--interactive-accent);
+}
+
+.graphs-level-3 {
+  border-left: 3px solid var(--text-accent);
+}
+
+.graphs-level-4,
+.graphs-level-5,
+.graphs-level-6 {
+  border-left: 3px solid var(--text-faint);
+}
+
+.graphs-card-body {
+  padding: 4px 12px 8px;
+  max-height: 200px;
+  overflow: hidden;
+
+  p {
+    margin: 0.25em 0;
+  }
+
+  ul,
+  ol {
+    margin: 0.25em 0;
+    padding-left: 1.2em;
+  }
+}
+
+/* Inbox: strip of off-board cards */
+.graphs-inbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.graphs-inbox-label {
+  font-size: 0.75em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.graphs-inbox-cards {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.graphs-inbox-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.graphs-inbox-action {
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.75em;
+  background: none;
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+}
+
+.graphs-inbox-card {
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.85em;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  &.graphs-level-2 {
+    border-left: 3px solid var(--interactive-accent);
+  }
+
+  &.graphs-level-3 {
+    border-left: 3px solid var(--text-accent);
+  }
+}
+
+/* Keyboard shortcuts help overlay */
+.graphs-help-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.graphs-keyboard-help {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  font-size: 0.85em;
+  line-height: 1.5;
+  max-width: 360px;
+}
+
+.graphs-keyboard-help-title {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.graphs-keyboard-help-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.graphs-keyboard-help-key {
+  flex-shrink: 0;
+  min-width: 5em;
+  text-align: right;
+  font-family: var(--font-monospace);
+  font-size: 0.9em;
+  color: var(--text-normal);
+}
+
+.graphs-keyboard-help-desc {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
