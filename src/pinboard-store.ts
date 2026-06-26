@@ -45,6 +45,12 @@ export function togglePinned(
   return { ...data, pinned: toggleMember(data.pinned, heading) };
 }
 
+/** Pin a card in place (idempotent — a no-op if already pinned). */
+export function setPinned(data: PinboardData, heading: string): PinboardData {
+  if (data.pinned.includes(heading)) return data;
+  return { ...data, pinned: [...data.pinned, heading] };
+}
+
 /** Remove a card from the board: add to hidden, drop its edges & pin. */
 export function hideCard(data: PinboardData, heading: string): PinboardData {
   return {

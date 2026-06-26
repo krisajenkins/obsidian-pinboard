@@ -16,6 +16,8 @@
     onlinkdrag?: (detail: { heading: string; clientX: number; clientY: number }) => void;
     onlinkdrop?: (detail: { heading: string; clientX: number; clientY: number }) => void;
     onlinkcancel?: () => void;
+    onmovedrag?: (detail: { heading: string; clientX: number; clientY: number }) => void;
+    onmovedrop?: (detail: { heading: string; clientX: number; clientY: number }) => void;
     oninspect?: (detail: { heading: string; line: number }) => void;
     ontogglepin?: (detail: { heading: string }) => void;
     onremove?: (detail: { heading: string }) => void;
@@ -34,6 +36,8 @@
     onlinkdrag,
     onlinkdrop,
     onlinkcancel,
+    onmovedrag,
+    onmovedrop,
     oninspect,
     ontogglepin,
     onremove,
@@ -48,7 +52,9 @@
     }
   });
 
-  let isLinking = $state(false);
+  // A card drag is one of two gestures, chosen at pointerdown by whether a
+  // modifier is held: plain drag draws a link, Cmd/Ctrl-drag moves the card.
+  let dragMode = $state<"link" | "move" | null>(null);
   let didMove = $state(false);
   let startX = 0;
   let startY = 0;
@@ -59,7 +65,7 @@
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest(INTERACTIVE_SELECTORS)) return;
     e.stopPropagation();
-    isLinking = true;
+    dragMode = e.metaKey || e.ctrlKey ? "move" : "link";
     didMove = false;
     startX = e.clientX;
     startY = e.clientY;
@@ -67,31 +73,35 @@
   }
 
   function handlePointerMove(e: PointerEvent) {
-    if (!isLinking) return;
+    if (!dragMode) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (!didMove && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
       didMove = true;
     }
     if (didMove) {
-      onlinkdrag?.({ heading: card.heading, clientX: e.clientX, clientY: e.clientY });
+      const detail = { heading: card.heading, clientX: e.clientX, clientY: e.clientY };
+      if (dragMode === "move") onmovedrag?.(detail);
+      else onlinkdrag?.(detail);
     }
   }
 
   function handlePointerUp(e: PointerEvent) {
-    if (!isLinking) return;
-    isLinking = false;
+    if (!dragMode) return;
     if (didMove) {
-      onlinkdrop?.({ heading: card.heading, clientX: e.clientX, clientY: e.clientY });
+      const detail = { heading: card.heading, clientX: e.clientX, clientY: e.clientY };
+      if (dragMode === "move") onmovedrop?.(detail);
+      else onlinkdrop?.(detail);
     }
+    dragMode = null;
     didMove = false;
   }
 
   function handleLostCapture() {
-    if (!isLinking) return;
-    isLinking = false;
+    if (!dragMode) return;
+    if (dragMode === "link") onlinkcancel?.();
+    dragMode = null;
     didMove = false;
-    onlinkcancel?.();
   }
 
   function handleDblClick(e: MouseEvent) {
@@ -127,7 +137,8 @@
 
 <div
   class="pinboard-card pinboard-level-{card.level}"
-  class:pinboard-card-linking={isLinking && didMove}
+  class:pinboard-card-linking={dragMode === "link" && didMove}
+  class:pinboard-card-moving={dragMode === "move" && didMove}
   class:pinboard-card-link-active={linkActive}
   class:pinboard-card-pinned={pinned}
   style="transform: translate({x}px, {y}px)"

@@ -16,6 +16,7 @@
     defaultData,
     hideCard,
     removeEdge,
+    setPinned,
     showCard,
     togglePinned,
   } from "../pinboard-store";
@@ -151,6 +152,16 @@
     update((d) => togglePinned(d, detail.heading));
   }
 
+  // Cmd/Ctrl-dragging a card drops it at a fixed spot and pins it there.
+  function handleMoveCard(detail: { heading: string; position: Position }) {
+    update((d) =>
+      setPinned(
+        { ...d, positions: { ...d.positions, [detail.heading]: detail.position } },
+        detail.heading,
+      ),
+    );
+  }
+
   function handleRemoveCard(detail: { heading: string }) {
     update((d) => hideCard(d, detail.heading));
   }
@@ -240,6 +251,7 @@
       getKeydownHandler={(fn) => (keydownHandler = fn)}
       onaddedge={handleAddEdge}
       onremoveedge={handleRemoveEdge}
+      onmovecard={handleMoveCard}
       ontogglepin={handleTogglePin}
       onremovecard={handleRemoveCard}
       oninspect={handleInspect}

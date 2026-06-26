@@ -7,6 +7,7 @@ import {
   hideCard,
   removeEdge,
   sameEdge,
+  setPinned,
   showCard,
   togglePinned,
 } from "./pinboard-store";
@@ -71,6 +72,20 @@ describe("togglePinned", () => {
     expect(out.pinned).toEqual(["a"]);
     out = togglePinned(out, "a");
     expect(out.pinned).toEqual([]);
+  });
+});
+
+describe("setPinned", () => {
+  it("pins an unpinned card", () => {
+    const out = setPinned(data(), "a");
+    expect(out.pinned).toEqual(["a"]);
+  });
+
+  it("is an idempotent no-op when already pinned", () => {
+    const start = data({ pinned: ["a"] });
+    const out = setPinned(start, "a");
+    expect(out.pinned).toEqual(["a"]);
+    expect(out).toBe(start);
   });
 });
 

@@ -17,7 +17,7 @@ and a completely different interaction model.
 Write a markdown document and separate sections with `---`. Open it in Pinboard.
 Every section becomes a card, and all cards start on the board.
 
-You **cannot drag a card to move it**. Instead:
+A plain drag doesn't move a card — it draws a link. Instead:
 
 - **Drag *from* a card and drop on another** to connect them with a link.
 - Press **`r`** to relayout — linked cards are pulled together by a
@@ -26,6 +26,8 @@ You **cannot drag a card to move it**. Instead:
   link.
 - **Pin** a card (📌, top-left) to lock it in place — relayout arranges
   everything else around it.
+- **`Cmd`/`Ctrl`-drag a card** to place it exactly where you want; dropping it
+  there pins it.
 - **Remove** a card from the board (−, top-right); it drops into the "Off
   board" strip and can be clicked to add it back.
 
@@ -43,6 +45,7 @@ cards are pinned, which are off the board, and the saved pan/zoom.
 | Input | Action |
 | --- | --- |
 | Drag from a card → another card | Create a link |
+| `Cmd`/`Ctrl` + drag a card | Move it to a fixed spot (pins it) |
 | Hover a link, click ✕ | Delete the link |
 | 📌 (top-left of card) | Pin / unpin in place |
 | − (top-right of card) | Remove card from the board |

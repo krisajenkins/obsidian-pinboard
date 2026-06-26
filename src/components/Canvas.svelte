@@ -34,6 +34,7 @@
     getKeydownHandler?: (fn: (e: KeyboardEvent) => void) => void;
     onaddedge?: (detail: { a: string; b: string }) => void;
     onremoveedge?: (detail: { a: string; b: string }) => void;
+    onmovecard?: (detail: { heading: string; position: Position }) => void;
     ontogglepin?: (detail: { heading: string }) => void;
     onremovecard?: (detail: { heading: string }) => void;
     oninspect?: (detail: { heading: string; line: number }) => void;
@@ -55,6 +56,7 @@
     getKeydownHandler,
     onaddedge,
     onremoveedge,
+    onmovecard,
     ontogglepin,
     onremovecard,
     oninspect,
@@ -284,6 +286,34 @@
 
   let linkSourceCenter = $derived(linking ? cardCenter(linking.source) : null);
 
+  // ----- Card move drag (Cmd/Ctrl-drag a card to a fixed spot) -----
+
+  // The grab offset (card top-left → pointer, in canvas units) is captured on
+  // the first move event so the card tracks the cursor without jumping.
+  let movingCard: { heading: string; dx: number; dy: number } | null = null;
+
+  function handleMoveDrag(detail: { heading: string; clientX: number; clientY: number }) {
+    const p = screenToCanvas(detail.clientX, detail.clientY);
+    if (!movingCard || movingCard.heading !== detail.heading) {
+      const pos = displayPositions[detail.heading] ?? { x: p.x, y: p.y };
+      movingCard = { heading: detail.heading, dx: p.x - pos.x, dy: p.y - pos.y };
+    }
+    // Move only this card; other positions are untouched. Direct assignment is
+    // safe because the positions→display mirror effect only fires when the
+    // `positions` prop changes, which it doesn't during a drag.
+    displayPositions = {
+      ...displayPositions,
+      [movingCard.heading]: { x: p.x - movingCard.dx, y: p.y - movingCard.dy },
+    };
+  }
+
+  function handleMoveDrop(detail: { heading: string; clientX: number; clientY: number }) {
+    handleMoveDrag(detail);
+    const pos = displayPositions[detail.heading];
+    movingCard = null;
+    if (pos) onmovecard?.({ heading: detail.heading, position: pos });
+  }
+
   // ----- Edge hover / delete -----
 
   let hoveredEdge = $state<number | null>(null);
@@ -481,6 +511,10 @@
       keymaps={[canvasKeymap]}
       extraHints={[
         { key: "drag card", description: "Draw a link to another card" },
+        {
+          key: (Platform.isMacOS ? "Cmd" : "Ctrl") + "+drag card",
+          description: "Move card to a fixed spot (pins it)",
+        },
         { key: (Platform.isMacOS ? "Cmd" : "Ctrl") + "+wheel", description: "Zoom" },
         { key: "drag bg", description: "Pan" },
         { key: "dbl-click", description: "Jump to section in document" },
@@ -555,6 +589,8 @@
           onlinkdrag={handleLinkDrag}
           onlinkdrop={handleLinkDrop}
           onlinkcancel={handleLinkCancel}
+          onmovedrag={handleMoveDrag}
+          onmovedrop={handleMoveDrop}
           oninspect={oninspect}
           ontogglepin={ontogglepin}
           onremove={onremovecard}
