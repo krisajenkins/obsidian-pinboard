@@ -6,6 +6,8 @@
     CARD_HEIGHT,
     CARD_WIDTH,
     CLUSTER_GUTTER,
+    EDGE_MAX_SAG,
+    EDGE_SAG_RATIO,
     MAX_SCALE,
     MAX_STRETCH,
     MIN_SCALE,
@@ -235,10 +237,7 @@
   let edgeGeometry = $derived.by(() => {
     const result: {
       edge: Edge;
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
+      d: string;
       mx: number;
       my: number;
     }[] = [];
@@ -248,14 +247,18 @@
       const ca = cardCenter(a);
       const cb = cardCenter(b);
       if (!ca || !cb) continue;
+      // Let the string droop like real yarn pinned between two points: a
+      // quadratic curve whose control point is pulled downward by gravity.
+      const dist = Math.hypot(cb.x - ca.x, cb.y - ca.y);
+      const sag = Math.min(EDGE_MAX_SAG, dist * EDGE_SAG_RATIO);
+      const cx = (ca.x + cb.x) / 2;
+      const cy = (ca.y + cb.y) / 2 + sag;
       result.push({
         edge,
-        x1: ca.x,
-        y1: ca.y,
-        x2: cb.x,
-        y2: cb.y,
-        mx: (ca.x + cb.x) / 2,
-        my: (ca.y + cb.y) / 2,
+        d: `M ${ca.x} ${ca.y} Q ${cx} ${cy} ${cb.x} ${cb.y}`,
+        // The lowest point of the curve sits at half the control offset.
+        mx: cx,
+        my: (ca.y + cb.y) / 2 + sag / 2,
       });
     }
     return result;
@@ -556,13 +559,17 @@
           onpointerenter={() => hoverEdge(i)}
           onpointerleave={unhoverEdge}
         >
-          <line
+          <path
             class="pinboard-edge-hit"
-            x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
+            d={g.d}
           />
-          <line
+          <path
             class="pinboard-edge-line"
-            x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
+            d={g.d}
+          />
+          <path
+            class="pinboard-edge-twist"
+            d={g.d}
           />
         </g>
       {/each}

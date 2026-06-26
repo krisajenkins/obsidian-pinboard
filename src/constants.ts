@@ -38,6 +38,12 @@ export const CLUSTER_GUTTER = 160;
 export const MAX_STRETCH = 2.2;
 export const STRETCH_DAMP = 0.85;
 
+// Edges are drawn as drooping yarn. The string sags downward by this fraction
+// of the straight-line distance between two cards, capped so long links don't
+// dangle to the floor.
+export const EDGE_SAG_RATIO = 0.14;
+export const EDGE_MAX_SAG = 90;
+
 // Persistence
 export const SAVE_DEBOUNCE_MS = 500;
 export const SIDECAR_EXTENSION = ".pinboard.json";

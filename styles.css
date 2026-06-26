@@ -107,31 +107,53 @@
   pointer-events: stroke;
 }
 
+/* The yarn itself: a deep wool red with rounded ends and a soft shadow so it
+   reads as a physical string lying on top of the board. */
 .pinboard-edge-line {
-  stroke: var(--color-red, #d64541);
-  stroke-width: 2px;
+  stroke: var(--color-red, #b1352f);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  fill: none;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
+/* A lighter, dashed highlight riding on top of the strand to suggest the twist
+   of spun fibres. */
+.pinboard-edge-twist {
+  stroke: var(--color-red, #b1352f);
+  stroke-width: 1.4px;
+  stroke-linecap: round;
+  stroke-dasharray: 1 5;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  opacity: 0.5;
+  filter: brightness(1.6);
 }
 
 /* Fat invisible line to make the thin string easy to hover */
 .pinboard-edge-hit {
   stroke: transparent;
   stroke-width: 18px;
+  fill: none;
   vector-effect: non-scaling-stroke;
   pointer-events: stroke;
   cursor: pointer;
 }
 
 .pinboard-edge-hovered .pinboard-edge-line {
-  stroke-width: 3px;
-  filter: drop-shadow(0 0 2px var(--color-red, #d64541));
+  stroke-width: 4px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35))
+    drop-shadow(0 0 3px var(--color-red, #b1352f));
 }
 
 /* Rubber-band line while drawing a new link */
 .pinboard-edge-rubber {
-  stroke: var(--color-red, #d64541);
-  stroke-width: 2px;
+  stroke: var(--color-red, #b1352f);
+  stroke-width: 3px;
+  stroke-linecap: round;
   stroke-dasharray: 6 5;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
