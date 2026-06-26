@@ -83,7 +83,7 @@ export function packComponents(
     components.push({ headings: group, minX, minY, maxX, maxY });
   }
 
-  if (components.length <= 1) return positions;
+  if (components.length <= 1) return { ...positions };
 
   // Tallest first packs more tightly into shelves.
   components.sort((a, b) => b.maxY - b.minY - (a.maxY - a.minY));
@@ -126,5 +126,74 @@ export function packComponents(
     rowHeight = Math.max(rowHeight, ch);
   }
 
+  return out;
+}
+
+function boundingBox(
+  headings: string[],
+  positions: CardPositions,
+  sizes: Record<string, Size>,
+) {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const h of headings) {
+    const p = positions[h];
+    const s = sizes[h];
+    if (!p || !s) continue;
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x + s.w);
+    maxY = Math.max(maxY, p.y + s.h);
+  }
+  return minX === Infinity ? null : { minX, minY, maxX, maxY };
+}
+
+/**
+ * Stretch the whole layout along its deficient axis so its overall shape moves
+ * toward `targetAspect` (the window's width/height). Card *centres* are scaled
+ * about the bounding-box centre; sizes are untouched and the factor is always
+ * >= 1, so cards only ever move further apart and no overlaps can appear.
+ *
+ * The factor is capped at `maxStretch` and damped by `damp` (0..1) so the
+ * result is nudged toward the window shape rather than violently distorted.
+ */
+export function stretchToAspect(
+  headings: string[],
+  positions: CardPositions,
+  sizes: Record<string, Size>,
+  targetAspect: number,
+  maxStretch: number,
+  damp: number,
+): CardPositions {
+  const box = boundingBox(headings, positions, sizes);
+  if (!box) return { ...positions };
+  const bw = box.maxX - box.minX;
+  const bh = box.maxY - box.minY;
+  if (bw <= 0 || bh <= 0 || targetAspect <= 0) return { ...positions };
+
+  const bcx = (box.minX + box.maxX) / 2;
+  const bcy = (box.minY + box.maxY) / 2;
+  const graphAspect = bw / bh;
+  const dampen = (f: number) => 1 + (Math.min(f, maxStretch) - 1) * damp;
+
+  let sx = 1,
+    sy = 1;
+  if (graphAspect < targetAspect) {
+    sx = dampen(targetAspect / graphAspect);
+  } else if (graphAspect > targetAspect) {
+    sy = dampen(graphAspect / targetAspect);
+  }
+
+  const out: CardPositions = { ...positions };
+  for (const h of headings) {
+    const p = positions[h];
+    const s = sizes[h];
+    if (!p || !s) continue;
+    const newCentreX = bcx + (p.x + s.w / 2 - bcx) * sx;
+    const newCentreY = bcy + (p.y + s.h / 2 - bcy) * sy;
+    out[h] = { x: newCentreX - s.w / 2, y: newCentreY - s.h / 2 };
+  }
   return out;
 }

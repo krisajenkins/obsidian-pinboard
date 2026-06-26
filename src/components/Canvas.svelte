@@ -7,12 +7,14 @@
     CARD_WIDTH,
     CLUSTER_GUTTER,
     MAX_SCALE,
+    MAX_STRETCH,
     MIN_SCALE,
     PAN_STEP,
     RELAYOUT_ANIM_MS,
+    STRETCH_DAMP,
   } from "../constants";
   import { computeLayout } from "../cola-layout";
-  import { packComponents, type Size } from "../cluster-pack";
+  import { packComponents, stretchToAspect, type Size } from "../cluster-pack";
   import { dispatchKeymap, type Keymap } from "../keymap";
   import type { Card, CardPositions, Edge, Position, Viewport } from "../types";
   import CardView from "./CardView.svelte";
@@ -151,27 +153,32 @@
 
   function relayout() {
     if (cards.length === 0) return;
+    // Where the board sits right now — we re-anchor the new layout here so a
+    // relayout never shifts the camera (anchoring to the existing centre rather
+    // than the viewport centre keeps drift bounded without yanking content to
+    // the middle of the screen).
+    const beforeBox = boundingBox(displayPositions);
     let target = computeLayout(cards, cardHeights, edges, displayPositions, pinned);
     // Pinned cards are the anchor; only repack/recentre when nothing is pinned.
     // Otherwise: tile connected clusters apart (so they don't interleave) into
-    // a roughly window-shaped arrangement, then pull it back to the middle of
-    // the view so repeated relayouts don't let clusters drift away.
+    // a roughly window-shaped arrangement, then re-anchor it where it was.
     if (pinned.size === 0) {
+      const headings = cards.map((c) => c.heading);
       const sizes: Record<string, Size> = {};
       for (const card of cards) sizes[card.heading] = cardSize(card.heading);
       const aspect =
         viewportWidth > 0 && viewportHeight > 0 ? viewportWidth / viewportHeight : 1;
-      target = packComponents(
-        cards.map((c) => c.heading),
-        target,
-        sizes,
-        edges,
-        aspect,
-        CLUSTER_GUTTER,
-      );
-      const cx = (viewportWidth / 2 - offsetX) / scale;
-      const cy = (viewportHeight / 2 - offsetY) / scale;
-      target = recenter(target, cx, cy);
+      // 1. Tile connected clusters apart so they never interleave.
+      target = packComponents(headings, target, sizes, edges, aspect, CLUSTER_GUTTER);
+      // 2. Stretch the whole board toward the window's aspect ratio (a single
+      //    big cluster is often portrait; this widens it to use the space).
+      target = stretchToAspect(headings, target, sizes, aspect, MAX_STRETCH, STRETCH_DAMP);
+      // 3. Re-anchor on the board's current centre so the camera stays put.
+      if (beforeBox) {
+        const cx = (beforeBox.minX + beforeBox.maxX) / 2;
+        const cy = (beforeBox.minY + beforeBox.maxY) / 2;
+        target = recenter(target, cx, cy);
+      }
     }
     animateTo(target);
     onpositionschange?.(target);

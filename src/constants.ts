@@ -25,6 +25,14 @@ export const RELAYOUT_ANIM_MS = 650;
 // never interleave, tiling them into a roughly window-shaped arrangement.
 export const CLUSTER_GUTTER = 160;
 
+// A single connected cluster's shape is whatever the force layout produced and
+// is often portrait. After packing we stretch the whole board along its
+// deficient axis toward the window's aspect ratio. The stretch is capped and
+// damped so it nudges rather than distorts, and only ever spreads cards apart
+// (so it can never introduce overlaps).
+export const MAX_STRETCH = 2.2;
+export const STRETCH_DAMP = 0.85;
+
 // Persistence
 export const SAVE_DEBOUNCE_MS = 500;
 export const SIDECAR_EXTENSION = ".graph.json";

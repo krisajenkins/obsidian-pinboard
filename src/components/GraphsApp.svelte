@@ -40,9 +40,23 @@
   let viewportCenterFn: (() => Position) | undefined;
   let keydownHandler: ((e: KeyboardEvent) => void) | undefined;
 
-  function focusOnMount(node: HTMLElement) {
-    node.focus();
-  }
+  let rootEl: HTMLElement;
+
+  // Keyboard shortcuts are driven from a window-level listener rather than a
+  // focused element. Relying on DOM focus was fragile: panning calls
+  // preventDefault (suppressing click-to-focus) and jumping to the document
+  // moves focus away, so the shortcuts kept going dead. Instead we fire only
+  // when this graph's leaf is the active one — works regardless of focus, and
+  // doesn't interfere with typing in the document (a different active leaf).
+  $effect(() => {
+    function onWindowKeyDown(e: KeyboardEvent) {
+      const active = app.workspace.activeLeaf;
+      if (!active || !active.view.containerEl.contains(rootEl)) return;
+      keydownHandler?.(e);
+    }
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
+  });
 
   let allCards = $derived(cardColumns.flat());
   let hiddenSet = $derived(new Set(graphData.hidden));
@@ -150,8 +164,18 @@
   }
 
   async function handleInspect(detail: { heading: string; line: number }) {
-    const leaf = app.workspace.getLeaf("tab");
-    await leaf.openFile(file, { eState: { line: detail.line } });
+    // Reuse a tab that already has this file open rather than spawning a new one
+    // on every double-click; only open a fresh tab when it isn't open anywhere.
+    const existing = app.workspace
+      .getLeavesOfType("markdown")
+      .find((leaf) => (leaf.view as { file?: TFile }).file?.path === file.path);
+    const leaf = existing ?? app.workspace.getLeaf("tab");
+    const eState = { line: detail.line };
+    await leaf.openFile(file, { eState });
+    app.workspace.revealLeaf(leaf);
+    // openFile only applies eState when the file is freshly opened, so on a
+    // reused leaf the cursor wouldn't move — scroll it into view explicitly.
+    leaf.view.setEphemeralState(eState);
   }
 
   // ----- Inbox callbacks -----
@@ -187,10 +211,8 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="graphs-root"
+  bind:this={rootEl}
   role="application"
-  tabindex="-1"
-  onkeydown={(e) => keydownHandler?.(e)}
-  use:focusOnMount
 >
   <div class="graphs-toolbar">
     <span class="graphs-toolbar-title">{file.basename}</span>

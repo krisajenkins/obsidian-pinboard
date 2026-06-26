@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packComponents, type Size } from "./cluster-pack";
+import { packComponents, stretchToAspect, type Size } from "./cluster-pack";
 import type { CardPositions, Edge } from "./types";
 
 const SIZE: Size = { w: 320, h: 150 };
@@ -145,5 +145,78 @@ describe("packComponents", () => {
     const horizGap = Math.max(b.minX - a.maxX, a.minX - b.maxX);
     const vertGap = Math.max(b.minY - a.maxY, a.minY - b.maxY);
     expect(Math.max(horizGap, vertGap)).toBeGreaterThanOrEqual(gutter - 0.001);
+  });
+});
+
+describe("stretchToAspect", () => {
+  const headings = ["a", "b", "c", "d"];
+  // A portrait layout: 600 wide, 1200 tall (aspect 0.5).
+  const portrait: CardPositions = {
+    a: { x: 0, y: 0 },
+    b: { x: 280, y: 0 },
+    c: { x: 0, y: 1050 },
+    d: { x: 280, y: 1050 },
+  };
+  const sizes = sizesFor(headings);
+
+  function aspectOf(positions: CardPositions): number {
+    const b = bbox(headings, positions);
+    return (b.maxX - b.minX) / (b.maxY - b.minY);
+  }
+
+  it("widens a portrait layout toward a landscape target", () => {
+    const before = aspectOf(portrait);
+    const out = stretchToAspect(headings, portrait, sizes, 1.7, 2.2, 0.85);
+    const after = aspectOf(out);
+    expect(before).toBeLessThan(1);
+    expect(after).toBeGreaterThan(before);
+    expect(after).toBeLessThanOrEqual(1.7 + 1e-9); // never overshoots the target
+  });
+
+  it("only stretches (cards never move closer together)", () => {
+    const out = stretchToAspect(headings, portrait, sizes, 1.7, 2.2, 0.85);
+    // a and b are on the same row; stretching X must not reduce their gap.
+    const gapBefore = portrait.b.x - portrait.a.x;
+    const gapAfter = out.b.x - out.a.x;
+    expect(gapAfter).toBeGreaterThanOrEqual(gapBefore);
+  });
+
+  it("preserves the bounding-box centre", () => {
+    const before = bbox(headings, portrait);
+    const out = stretchToAspect(headings, portrait, sizes, 1.7, 2.2, 0.85);
+    const after = bbox(headings, out);
+    expect((after.minX + after.maxX) / 2).toBeCloseTo(
+      (before.minX + before.maxX) / 2,
+      6,
+    );
+    expect((after.minY + after.maxY) / 2).toBeCloseTo(
+      (before.minY + before.maxY) / 2,
+      6,
+    );
+  });
+
+  it("respects the stretch cap", () => {
+    // target aspect wildly larger than the cap allows
+    const out = stretchToAspect(headings, portrait, sizes, 100, 2.2, 1);
+    const b = bbox(headings, portrait);
+    const widthBefore = b.maxX - b.minX;
+    const a = bbox(headings, out);
+    const widthAfter = a.maxX - a.minX;
+    // Width can grow by at most (maxStretch) of the centre-spread; comfortably
+    // under 2.2x of the original width.
+    expect(widthAfter).toBeLessThanOrEqual(widthBefore * 2.2 + 1e-6);
+  });
+
+  it("leaves an already-landscape layout near-untouched on the wide axis", () => {
+    const landscape: CardPositions = {
+      a: { x: 0, y: 0 },
+      b: { x: 1200, y: 0 },
+      c: { x: 0, y: 200 },
+      d: { x: 1200, y: 200 },
+    };
+    const out = stretchToAspect(headings, landscape, sizes, 1.7, 2.2, 0.85);
+    // graph is wider than target → x is not stretched
+    expect(out.a.x).toBeCloseTo(landscape.a.x, 6);
+    expect(out.b.x).toBeCloseTo(landscape.b.x, 6);
   });
 });
