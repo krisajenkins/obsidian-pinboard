@@ -15,6 +15,11 @@ export const ORIGIN_Y = 40;
 export const ROW_HEIGHT = 240;
 export const COL_SPACING = CARD_WIDTH + 80;
 
+// When new sections appear in an already-laid-out document, drop their cards at
+// the viewport centre (so they show up where the user is looking) and cascade
+// multiples so they don't perfectly overlap.
+export const NEW_CARD_CASCADE = 36;
+
 // Force-directed layout (WebCola)
 export const LINK_DISTANCE = 240;
 export const NODE_MARGIN = 48;

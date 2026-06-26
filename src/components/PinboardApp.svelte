@@ -5,6 +5,7 @@
   import {
     COL_SPACING,
     GRID_COLS,
+    NEW_CARD_CASCADE,
     ORIGIN_X,
     ORIGIN_Y,
     ROW_HEIGHT,
@@ -103,9 +104,34 @@
       data = store.renameHeading(data, removed[0], added[0]);
     }
     data = store.pruneDeleted(data, allCards.map((c) => c.heading));
+    data = placeNewCards(data, added);
     data = seedMissing(data, visibleCards);
     pinboardData = data;
     save();
+  }
+
+  /**
+   * Drop freshly-added cards at the viewport centre so they appear where the
+   * user is looking. Without this they fall through to seedMissing's fixed grid
+   * origin, which is usually off-screen once the board has been laid out — so a
+   * new section looks like it never showed up until a manual relayout. A
+   * rename (handled above) keeps its old position, so those cards already have
+   * one and are skipped here.
+   */
+  function placeNewCards(data: PinboardData, added: string[]): PinboardData {
+    const center = viewportCenterFn?.();
+    if (!center) return data; // fall back to grid seeding
+    const positions: CardPositions = { ...data.positions };
+    let i = 0;
+    for (const heading of added) {
+      if (positions[heading]) continue;
+      positions[heading] = {
+        x: center.x + i * NEW_CARD_CASCADE,
+        y: center.y + i * NEW_CARD_CASCADE,
+      };
+      i++;
+    }
+    return { ...data, positions };
   }
 
   /** Give every on-board card without a stored position a grid slot. */
