@@ -32,19 +32,19 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="graphs-help-backdrop"
+  class="pinboard-help-backdrop"
   transition:fade={{ duration: 150 }}
   onclick={handleBackdropClick}
   onkeydown={handleKeydown}
   role="dialog"
   tabindex="-1"
 >
-  <div class="graphs-keyboard-help" role="presentation" onclick={(e) => e.stopPropagation()}>
-    <div class="graphs-keyboard-help-title">Keyboard Shortcuts</div>
+  <div class="pinboard-keyboard-help" role="presentation" onclick={(e) => e.stopPropagation()}>
+    <div class="pinboard-keyboard-help-title">Keyboard Shortcuts</div>
     {#each entries as entry (entry.key + entry.description)}
-      <div class="graphs-keyboard-help-row">
-        <kbd class="graphs-keyboard-help-key">{entry.key}</kbd>
-        <span class="graphs-keyboard-help-desc">{entry.description}</span>
+      <div class="pinboard-keyboard-help-row">
+        <kbd class="pinboard-keyboard-help-key">{entry.key}</kbd>
+        <span class="pinboard-keyboard-help-desc">{entry.description}</span>
       </div>
     {/each}
   </div>

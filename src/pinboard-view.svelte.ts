@@ -1,16 +1,16 @@
 import { ItemView, type TFile, type WorkspaceLeaf } from "obsidian";
 import { createClassComponent } from "svelte/legacy";
-import GraphsApp from "./components/GraphsApp.svelte";
+import PinboardApp from "./components/PinboardApp.svelte";
 
-export const VIEW_TYPE_GRAPHS = "graphs-view";
+export const VIEW_TYPE_PINBOARD = "pinboard-view";
 
-type GraphsAppInstance = {
+type PinboardAppInstance = {
   $set(props: Record<string, any>): void;
   $destroy(): void;
 };
 
-export class GraphsView extends ItemView {
-  private svelteApp: GraphsAppInstance | null = null;
+export class PinboardView extends ItemView {
+  private svelteApp: PinboardAppInstance | null = null;
   private file: TFile | null = null;
   private fileVersion = 0;
 
@@ -19,11 +19,11 @@ export class GraphsView extends ItemView {
   }
 
   getViewType(): string {
-    return VIEW_TYPE_GRAPHS;
+    return VIEW_TYPE_PINBOARD;
   }
 
   getDisplayText(): string {
-    return this.file ? `Graphs: ${this.file.basename}` : "Graphs";
+    return this.file ? `Pinboard: ${this.file.basename}` : "Pinboard";
   }
 
   getIcon(): string {
@@ -51,7 +51,7 @@ export class GraphsView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.contentEl.empty();
-    this.contentEl.addClass("graphs-container");
+    this.contentEl.addClass("pinboard-container");
   }
 
   async onClose(): Promise<void> {
@@ -78,10 +78,10 @@ export class GraphsView extends ItemView {
     this.fileVersion = 0;
 
     this.svelteApp = createClassComponent({
-      component: GraphsApp,
+      component: PinboardApp,
       target: this.contentEl,
       props: { app: this.app, file: this.file, fileVersion: this.fileVersion },
-    }) as unknown as GraphsAppInstance;
+    }) as unknown as PinboardAppInstance;
   }
 
   private destroySvelte(): void {

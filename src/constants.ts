@@ -35,4 +35,4 @@ export const STRETCH_DAMP = 0.85;
 
 // Persistence
 export const SAVE_DEBOUNCE_MS = 500;
-export const SIDECAR_EXTENSION = ".graph.json";
+export const SIDECAR_EXTENSION = ".pinboard.json";

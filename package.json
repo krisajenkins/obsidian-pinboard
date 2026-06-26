@@ -1,5 +1,5 @@
 {
-  "name": "obsidian-graphs",
+  "name": "obsidian-pinboard",
   "version": "0.1.0",
   "description": "Obsidian plugin: force-directed pinboard for markdown headings",
   "main": "main.js",

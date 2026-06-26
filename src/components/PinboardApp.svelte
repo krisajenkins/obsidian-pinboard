@@ -11,15 +11,15 @@
     SAVE_DEBOUNCE_MS,
   } from "../constants";
   import {
-    GraphStore,
+    PinboardStore,
     addEdge,
     defaultData,
     hideCard,
     removeEdge,
     showCard,
     togglePinned,
-  } from "../graph-store";
-  import type { Card, CardPositions, GraphData, Position, Viewport } from "../types";
+  } from "../pinboard-store";
+  import type { Card, CardPositions, PinboardData, Position, Viewport } from "../types";
   import Canvas from "./Canvas.svelte";
   import Inbox from "./Inbox.svelte";
 
@@ -31,10 +31,10 @@
 
   let { app, file, fileVersion = 0 }: Props = $props();
 
-  const store = new GraphStore(app);
+  const store = new PinboardStore(app);
 
   let cardColumns = $state<Card[][]>([]);
-  let graphData = $state.raw<GraphData>(defaultData());
+  let pinboardData = $state.raw<PinboardData>(defaultData());
   let fitAllTrigger = $state(0);
   let relayoutTrigger = $state(0);
   let viewportCenterFn: (() => Position) | undefined;
@@ -46,7 +46,7 @@
   // focused element. Relying on DOM focus was fragile: panning calls
   // preventDefault (suppressing click-to-focus) and jumping to the document
   // moves focus away, so the shortcuts kept going dead. Instead we fire only
-  // when this graph's leaf is the active one — works regardless of focus, and
+  // when this pinboard's leaf is the active one — works regardless of focus, and
   // doesn't interfere with typing in the document (a different active leaf).
   $effect(() => {
     function onWindowKeyDown(e: KeyboardEvent) {
@@ -59,10 +59,10 @@
   });
 
   let allCards = $derived(cardColumns.flat());
-  let hiddenSet = $derived(new Set(graphData.hidden));
+  let hiddenSet = $derived(new Set(pinboardData.hidden));
   let visibleCards = $derived(allCards.filter((c) => !hiddenSet.has(c.heading)));
   let inboxCards = $derived(allCards.filter((c) => hiddenSet.has(c.heading)));
-  let pinnedSet = $derived(new Set(graphData.pinned));
+  let pinnedSet = $derived(new Set(pinboardData.pinned));
 
   // ----- Loading & sync -----
 
@@ -70,7 +70,7 @@
     await loadCards();
     let data = await store.load(file.path);
     data = seedMissing(data, visibleCards);
-    graphData = data;
+    pinboardData = data;
     fitAllTrigger++;
     save();
   });
@@ -97,18 +97,18 @@
     const removed = [...oldHeadings].filter((h) => !newHeadings.has(h));
     const added = [...newHeadings].filter((h) => !oldHeadings.has(h));
 
-    let data = graphData;
+    let data = pinboardData;
     if (removed.length === 1 && added.length === 1) {
       data = store.renameHeading(data, removed[0], added[0]);
     }
     data = store.pruneDeleted(data, allCards.map((c) => c.heading));
     data = seedMissing(data, visibleCards);
-    graphData = data;
+    pinboardData = data;
     save();
   }
 
   /** Give every on-board card without a stored position a grid slot. */
-  function seedMissing(data: GraphData, cards: Card[]): GraphData {
+  function seedMissing(data: PinboardData, cards: Card[]): PinboardData {
     const positions: CardPositions = { ...data.positions };
     let i = 0;
     for (const card of cards) {
@@ -129,11 +129,11 @@
   let saveTimer: number | undefined;
   function save() {
     if (saveTimer !== undefined) clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => store.save(file.path, graphData), SAVE_DEBOUNCE_MS);
+    saveTimer = window.setTimeout(() => store.save(file.path, pinboardData), SAVE_DEBOUNCE_MS);
   }
 
-  function update(fn: (data: GraphData) => GraphData) {
-    graphData = fn(graphData);
+  function update(fn: (data: PinboardData) => PinboardData) {
+    pinboardData = fn(pinboardData);
     save();
   }
 
@@ -210,30 +210,30 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="graphs-root"
+  class="pinboard-root"
   bind:this={rootEl}
   role="application"
 >
-  <div class="graphs-toolbar">
-    <span class="graphs-toolbar-title">{file.basename}</span>
-    <span class="graphs-toolbar-spacer"></span>
-    <button class="graphs-toolbar-btn" onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
-    <button class="graphs-toolbar-btn" onclick={fitAll} title="Fit all cards (f)">Fit</button>
+  <div class="pinboard-toolbar">
+    <span class="pinboard-toolbar-title">{file.basename}</span>
+    <span class="pinboard-toolbar-spacer"></span>
+    <button class="pinboard-toolbar-btn" onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
+    <button class="pinboard-toolbar-btn" onclick={fitAll} title="Fit all cards (f)">Fit</button>
   </div>
 
   <Inbox cards={inboxCards} onplace={placeCard} onplaceall={placeAll} onremoveall={removeAll} />
 
   {#if allCards.length === 0}
-    <div class="graphs-empty">No cards. Separate sections with <code>---</code> to create cards.</div>
+    <div class="pinboard-empty">No cards. Separate sections with <code>---</code> to create cards.</div>
   {:else}
     <Canvas
       {app}
       cards={visibleCards}
       sourcePath={file.path}
-      positions={graphData.positions}
-      edges={graphData.edges}
+      positions={pinboardData.positions}
+      edges={pinboardData.edges}
       pinned={pinnedSet}
-      viewport={graphData.viewport}
+      viewport={pinboardData.viewport}
       {fitAllTrigger}
       {relayoutTrigger}
       getViewportCenter={(fn) => (viewportCenterFn = fn)}

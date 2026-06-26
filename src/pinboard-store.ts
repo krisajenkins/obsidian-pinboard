@@ -1,8 +1,8 @@
 import type { App } from "obsidian";
 import { SIDECAR_EXTENSION } from "./constants";
-import type { Edge, GraphData } from "./types";
+import type { Edge, PinboardData } from "./types";
 
-export function defaultData(): GraphData {
+export function defaultData(): PinboardData {
   return { edges: [], positions: {}, pinned: [], hidden: [] };
 }
 
@@ -12,14 +12,22 @@ export function sameEdge(a: Edge, b: Edge): boolean {
 }
 
 /** Add an undirected edge, ignoring self-loops and duplicates. */
-export function addEdge(data: GraphData, a: string, b: string): GraphData {
+export function addEdge(
+  data: PinboardData,
+  a: string,
+  b: string,
+): PinboardData {
   if (a === b) return data;
   const edge: Edge = [a, b];
   if (data.edges.some((e) => sameEdge(e, edge))) return data;
   return { ...data, edges: [...data.edges, edge] };
 }
 
-export function removeEdge(data: GraphData, a: string, b: string): GraphData {
+export function removeEdge(
+  data: PinboardData,
+  a: string,
+  b: string,
+): PinboardData {
   const edge: Edge = [a, b];
   return { ...data, edges: data.edges.filter((e) => !sameEdge(e, edge)) };
 }
@@ -30,12 +38,15 @@ function toggleMember(list: string[], heading: string): string[] {
     : [...list, heading];
 }
 
-export function togglePinned(data: GraphData, heading: string): GraphData {
+export function togglePinned(
+  data: PinboardData,
+  heading: string,
+): PinboardData {
   return { ...data, pinned: toggleMember(data.pinned, heading) };
 }
 
 /** Remove a card from the board: add to hidden, drop its edges & pin. */
-export function hideCard(data: GraphData, heading: string): GraphData {
+export function hideCard(data: PinboardData, heading: string): PinboardData {
   return {
     ...data,
     hidden: data.hidden.includes(heading)
@@ -48,10 +59,10 @@ export function hideCard(data: GraphData, heading: string): GraphData {
 
 /** Return a card to the board, optionally seeding its position. */
 export function showCard(
-  data: GraphData,
+  data: PinboardData,
   heading: string,
   position?: { x: number; y: number },
-): GraphData {
+): PinboardData {
   return {
     ...data,
     hidden: data.hidden.filter((h) => h !== heading),
@@ -61,19 +72,19 @@ export function showCard(
   };
 }
 
-export class GraphStore {
+export class PinboardStore {
   constructor(private app: App) {}
 
   sidecarPath(mdFilePath: string): string {
     return mdFilePath.replace(/\.md$/, SIDECAR_EXTENSION);
   }
 
-  async load(mdFilePath: string): Promise<GraphData> {
+  async load(mdFilePath: string): Promise<PinboardData> {
     const path = this.sidecarPath(mdFilePath);
     if (await this.app.vault.adapter.exists(path)) {
       const raw = await this.app.vault.adapter.read(path);
       try {
-        const data = JSON.parse(raw) as Partial<GraphData>;
+        const data = JSON.parse(raw) as Partial<PinboardData>;
         return {
           edges: data.edges ?? [],
           positions: data.positions ?? {},
@@ -88,17 +99,17 @@ export class GraphStore {
     return defaultData();
   }
 
-  async save(mdFilePath: string, data: GraphData): Promise<void> {
+  async save(mdFilePath: string, data: PinboardData): Promise<void> {
     const path = this.sidecarPath(mdFilePath);
     await this.app.vault.adapter.write(path, JSON.stringify(data, null, 2));
   }
 
   /** Rename a card key everywhere it appears (positions, pins, hidden, edges). */
   renameHeading(
-    data: GraphData,
+    data: PinboardData,
     oldHeading: string,
     newHeading: string,
-  ): GraphData {
+  ): PinboardData {
     const positions = { ...data.positions };
     if (oldHeading in positions) {
       positions[newHeading] = positions[oldHeading];
@@ -115,7 +126,7 @@ export class GraphStore {
   }
 
   /** Drop any references to cards no longer present in the document. */
-  pruneDeleted(data: GraphData, liveHeadings: string[]): GraphData {
+  pruneDeleted(data: PinboardData, liveHeadings: string[]): PinboardData {
     const live = new Set(liveHeadings);
     return {
       ...data,

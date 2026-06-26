@@ -126,10 +126,10 @@
 </script>
 
 <div
-  class="graphs-card graphs-level-{card.level}"
-  class:graphs-card-linking={isLinking && didMove}
-  class:graphs-card-link-active={linkActive}
-  class:graphs-card-pinned={pinned}
+  class="pinboard-card pinboard-level-{card.level}"
+  class:pinboard-card-linking={isLinking && didMove}
+  class:pinboard-card-link-active={linkActive}
+  class:pinboard-card-pinned={pinned}
   style="transform: translate({x}px, {y}px)"
   bind:clientHeight={cardHeight}
   onpointerdown={handlePointerDown}
@@ -142,8 +142,8 @@
   tabindex="0"
 >
   <button
-    class="graphs-card-pin"
-    class:graphs-card-pin-on={pinned}
+    class="pinboard-card-pin"
+    class:pinboard-card-pin-on={pinned}
     onpointerdown={stopPointerDown}
     onclick={handlePin}
     title={pinned ? "Unpin (let relayout move this card)" : "Pin in place"}
@@ -151,22 +151,22 @@
     use:icon={pinned ? "pin-off" : "pin"}
   ></button>
   <button
-    class="graphs-card-remove"
+    class="pinboard-card-remove"
     onpointerdown={stopPointerDown}
     onclick={handleRemove}
     title="Remove from board"
     aria-label="Remove card from board"
     use:icon={"minus"}
   ></button>
-  <div class="graphs-card-heading">
+  <div class="pinboard-card-heading">
     <div
-      class="graphs-card-heading-text"
+      class="pinboard-card-heading-text"
       use:renderMarkdown={{ app, markdown: `${"#".repeat(card.level)} ${card.heading}`, sourcePath }}
     ></div>
   </div>
   {#if card.content}
     <div
-      class="graphs-card-body"
+      class="pinboard-card-body"
       use:renderMarkdown={{ app, markdown: card.content, sourcePath }}
     ></div>
   {/if}

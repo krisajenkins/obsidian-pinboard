@@ -1,4 +1,4 @@
-# Graphs
+# Pinboard
 
 An Obsidian plugin that turns markdown sections into cards on a force-directed
 pinboard. You don't arrange the cards by hand — you draw **links** between them
@@ -7,14 +7,14 @@ ideas together.
 
 It shares the document format of the
 [Scenes](../../Notes/.obsidian/plugins/obsidian-scenes) plugin, so the same
-`.md` file can be opened in either, but it keeps its own `.graph.json` sidecar
+`.md` file can be opened in either, but it keeps its own `.pinboard.json` sidecar
 and a completely different interaction model.
 
 ---
 
 ## How It Works
 
-Write a markdown document and separate sections with `---`. Open it in Graphs.
+Write a markdown document and separate sections with `---`. Open it in Pinboard.
 Every section becomes a card, and all cards start on the board.
 
 You **cannot drag a card to move it**. Instead:
@@ -33,7 +33,7 @@ Build up the links section by section and you end up with a force-directed
 mind-map of how all your ideas relate.
 
 The markdown file is the source of truth for card *content*. The
-`.graph.json` sidecar stores the links, the last-computed positions, which
+`.pinboard.json` sidecar stores the links, the last-computed positions, which
 cards are pinned, which are off the board, and the saved pan/zoom.
 
 ---
@@ -91,4 +91,4 @@ Symlink the repo into a vault's plugin directory and install the
 First pass. Known future work:
 
 - "Export to Scenes" — write the current layout into a `.scenes.json` tableau.
-- Tests for the new modules (`graph-store`, `cola-layout`).
+- Tests for the new modules (`pinboard-store`, `cola-layout`).

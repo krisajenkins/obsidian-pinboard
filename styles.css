@@ -1,11 +1,11 @@
-.graphs-container {
+.pinboard-container {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
 
-.graphs-root {
+.pinboard-root {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -14,7 +14,7 @@
   outline: none;
 }
 
-.graphs-empty {
+.pinboard-empty {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -23,7 +23,7 @@
 }
 
 /* Toolbar */
-.graphs-toolbar {
+.pinboard-toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -33,17 +33,17 @@
   flex-shrink: 0;
 }
 
-.graphs-toolbar-title {
+.pinboard-toolbar-title {
   font-weight: 600;
   font-size: 0.9em;
   color: var(--text-normal);
 }
 
-.graphs-toolbar-spacer {
+.pinboard-toolbar-spacer {
   flex: 1;
 }
 
-.graphs-toolbar-btn {
+.pinboard-toolbar-btn {
   padding: 4px 12px;
   border-radius: 4px;
   font-size: 0.8em;
@@ -59,7 +59,7 @@
 }
 
 /* Viewport: clips the canvas, fills the view */
-.graphs-viewport {
+.pinboard-viewport {
   position: relative;
   flex: 1;
   overflow: hidden;
@@ -72,16 +72,16 @@
   outline: none;
 }
 
-.graphs-viewport.graphs-panning {
+.pinboard-viewport.pinboard-panning {
   cursor: grabbing;
 }
 
-.graphs-viewport.graphs-linking {
+.pinboard-viewport.pinboard-linking {
   cursor: crosshair;
 }
 
 /* Canvas: holds cards + edges, transformed for pan/zoom */
-.graphs-canvas {
+.pinboard-canvas {
   position: absolute;
   top: 0;
   left: 0;
@@ -94,7 +94,7 @@
 }
 
 /* Edges (SVG layer, drawn beneath the cards) */
-.graphs-edges {
+.pinboard-edges {
   position: absolute;
   top: 0;
   left: 0;
@@ -103,11 +103,11 @@
   z-index: 1;
 }
 
-.graphs-edge {
+.pinboard-edge {
   pointer-events: stroke;
 }
 
-.graphs-edge-line {
+.pinboard-edge-line {
   stroke: var(--color-red, #d64541);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
@@ -115,7 +115,7 @@
 }
 
 /* Fat invisible line to make the thin string easy to hover */
-.graphs-edge-hit {
+.pinboard-edge-hit {
   stroke: transparent;
   stroke-width: 18px;
   vector-effect: non-scaling-stroke;
@@ -123,13 +123,13 @@
   cursor: pointer;
 }
 
-.graphs-edge-hovered .graphs-edge-line {
+.pinboard-edge-hovered .pinboard-edge-line {
   stroke-width: 3px;
   filter: drop-shadow(0 0 2px var(--color-red, #d64541));
 }
 
 /* Rubber-band line while drawing a new link */
-.graphs-edge-rubber {
+.pinboard-edge-rubber {
   stroke: var(--color-red, #d64541);
   stroke-width: 2px;
   stroke-dasharray: 6 5;
@@ -139,7 +139,7 @@
 }
 
 /* Edge delete handle — HTML, positioned in screen space (constant size) */
-.graphs-edge-delete {
+.pinboard-edge-delete {
   position: absolute;
   transform: translate(-50%, -50%);
   display: flex;
@@ -168,7 +168,7 @@
 }
 
 /* Card */
-.graphs-card {
+.pinboard-card {
   position: absolute;
   width: 320px;
   background: var(--background-secondary);
@@ -180,28 +180,28 @@
   cursor: grab;
   z-index: 2;
 
-  &:not(.graphs-card-pinned):hover {
+  &:not(.pinboard-card-pinned):hover {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   }
 
-  &.graphs-card-linking {
+  &.pinboard-card-linking {
     cursor: crosshair;
     z-index: 100;
   }
 
   /* Highlight valid drop targets while a link is being drawn */
-  &.graphs-card-link-active:hover {
+  &.pinboard-card-link-active:hover {
     border-color: var(--color-red, #d64541);
     box-shadow: 0 0 0 2px var(--color-red, #d64541);
   }
 
-  &.graphs-card-pinned {
+  &.pinboard-card-pinned {
     border-color: var(--interactive-accent);
     box-shadow: 0 0 0 1px var(--interactive-accent);
   }
 }
 
-.graphs-card-heading {
+.pinboard-card-heading {
   position: relative;
   padding: 8px 30px 4px 30px;
   border-bottom: 1px solid var(--background-modifier-border);
@@ -218,8 +218,8 @@
 }
 
 /* Pin (top-left) and remove (top-right) buttons share a faint, hover-reveal style */
-.graphs-card-pin,
-.graphs-card-remove {
+.pinboard-card-pin,
+.pinboard-card-remove {
   position: absolute;
   top: 4px;
   width: 22px;
@@ -251,41 +251,41 @@
   }
 }
 
-.graphs-card-pin {
+.pinboard-card-pin {
   left: 4px;
 }
 
-.graphs-card-remove {
+.pinboard-card-remove {
   right: 4px;
 }
 
-.graphs-card:hover .graphs-card-pin,
-.graphs-card:hover .graphs-card-remove {
+.pinboard-card:hover .pinboard-card-pin,
+.pinboard-card:hover .pinboard-card-remove {
   opacity: 1;
 }
 
 /* A pinned card always shows its (accented) pin */
-.graphs-card-pin-on {
+.pinboard-card-pin-on {
   opacity: 1;
   color: var(--interactive-accent);
 }
 
 /* Visual weight by heading level */
-.graphs-level-2 {
+.pinboard-level-2 {
   border-left: 3px solid var(--interactive-accent);
 }
 
-.graphs-level-3 {
+.pinboard-level-3 {
   border-left: 3px solid var(--text-accent);
 }
 
-.graphs-level-4,
-.graphs-level-5,
-.graphs-level-6 {
+.pinboard-level-4,
+.pinboard-level-5,
+.pinboard-level-6 {
   border-left: 3px solid var(--text-faint);
 }
 
-.graphs-card-body {
+.pinboard-card-body {
   padding: 4px 12px 8px;
   max-height: 200px;
   overflow: hidden;
@@ -302,7 +302,7 @@
 }
 
 /* Inbox: strip of off-board cards */
-.graphs-inbox {
+.pinboard-inbox {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -313,7 +313,7 @@
   flex-shrink: 0;
 }
 
-.graphs-inbox-label {
+.pinboard-inbox-label {
   font-size: 0.75em;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -321,21 +321,21 @@
   white-space: nowrap;
 }
 
-.graphs-inbox-cards {
+.pinboard-inbox-cards {
   display: flex;
   gap: 6px;
   flex: 1;
   min-width: 0;
 }
 
-.graphs-inbox-actions {
+.pinboard-inbox-actions {
   display: flex;
   gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
 }
 
-.graphs-inbox-action {
+.pinboard-inbox-action {
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 0.75em;
@@ -351,7 +351,7 @@
   }
 }
 
-.graphs-inbox-card {
+.pinboard-inbox-card {
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 0.85em;
@@ -365,17 +365,17 @@
     background: var(--background-modifier-hover);
   }
 
-  &.graphs-level-2 {
+  &.pinboard-level-2 {
     border-left: 3px solid var(--interactive-accent);
   }
 
-  &.graphs-level-3 {
+  &.pinboard-level-3 {
     border-left: 3px solid var(--text-accent);
   }
 }
 
 /* Keyboard shortcuts help overlay */
-.graphs-help-backdrop {
+.pinboard-help-backdrop {
   position: absolute;
   inset: 0;
   z-index: 500;
@@ -385,7 +385,7 @@
   background: rgba(0, 0, 0, 0.3);
 }
 
-.graphs-keyboard-help {
+.pinboard-keyboard-help {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -399,7 +399,7 @@
   max-width: 360px;
 }
 
-.graphs-keyboard-help-title {
+.pinboard-keyboard-help-title {
   font-size: 0.8em;
   font-weight: 600;
   color: var(--text-muted);
@@ -408,13 +408,13 @@
   margin-bottom: 4px;
 }
 
-.graphs-keyboard-help-row {
+.pinboard-keyboard-help-row {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
 
-.graphs-keyboard-help-key {
+.pinboard-keyboard-help-key {
   flex-shrink: 0;
   min-width: 5em;
   text-align: right;
@@ -423,7 +423,7 @@
   color: var(--text-normal);
 }
 
-.graphs-keyboard-help-desc {
+.pinboard-keyboard-help-desc {
   color: var(--text-muted);
   white-space: nowrap;
 }

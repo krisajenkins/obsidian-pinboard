@@ -461,12 +461,12 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="graphs-viewport"
+  class="pinboard-viewport"
   bind:this={viewportEl}
   bind:clientWidth={viewportWidth}
   bind:clientHeight={viewportHeight}
-  class:graphs-panning={isPanning}
-  class:graphs-linking={linking !== null}
+  class:pinboard-panning={isPanning}
+  class:pinboard-linking={linking !== null}
   onwheel={handleWheel}
   onpointerdown={handlePointerDown}
   onpointermove={handlePointerMove}
@@ -493,7 +493,7 @@
   {#each edgeGeometry as g, i}
     {#if hoveredEdge === i}
       <button
-        class="graphs-edge-delete"
+        class="pinboard-edge-delete"
         style="left: {g.mx * scale + offsetX}px; top: {g.my * scale + offsetY}px"
         onpointerdown={(e) => e.stopPropagation()}
         onpointerenter={() => hoverEdge(i)}
@@ -508,33 +508,33 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="graphs-canvas"
+    class="pinboard-canvas"
     class:smooth-transition={smoothTransition}
     style="transform: translate({offsetX}px, {offsetY}px) scale({scale}); transform-origin: 0 0"
     ontransitionend={() => { smoothTransition = false; }}
   >
-    <svg class="graphs-edges" width="1" height="1">
+    <svg class="pinboard-edges" width="1" height="1">
       {#each edgeGeometry as g, i}
         <g
-          class="graphs-edge"
-          class:graphs-edge-hovered={hoveredEdge === i}
+          class="pinboard-edge"
+          class:pinboard-edge-hovered={hoveredEdge === i}
           role="presentation"
           onpointerenter={() => hoverEdge(i)}
           onpointerleave={unhoverEdge}
         >
           <line
-            class="graphs-edge-hit"
+            class="pinboard-edge-hit"
             x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
           />
           <line
-            class="graphs-edge-line"
+            class="pinboard-edge-line"
             x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
           />
         </g>
       {/each}
       {#if linking && linkSourceCenter}
         <line
-          class="graphs-edge-rubber"
+          class="pinboard-edge-rubber"
           x1={linkSourceCenter.x} y1={linkSourceCenter.y}
           x2={linking.x} y2={linking.y}
         />

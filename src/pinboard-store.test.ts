@@ -3,21 +3,21 @@ import { describe, expect, it } from "vitest";
 import {
   addEdge,
   defaultData,
-  GraphStore,
+  PinboardStore,
   hideCard,
   removeEdge,
   sameEdge,
   showCard,
   togglePinned,
-} from "./graph-store";
-import type { GraphData } from "./types";
+} from "./pinboard-store";
+import type { PinboardData } from "./types";
 
-function data(overrides: Partial<GraphData> = {}): GraphData {
+function data(overrides: Partial<PinboardData> = {}): PinboardData {
   return { ...defaultData(), ...overrides };
 }
 
 // renameHeading / pruneDeleted don't touch `app`, so a bare instance is fine.
-const store = new GraphStore(undefined as unknown as App);
+const store = new PinboardStore(undefined as unknown as App);
 
 describe("sameEdge", () => {
   it("treats edges as unordered", () => {

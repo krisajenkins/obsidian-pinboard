@@ -28,12 +28,12 @@ export interface Viewport {
 }
 
 /**
- * The sidecar file format (`.graph.json`). The markdown file is the source
+ * The sidecar file format (`.pinboard.json`). The markdown file is the source
  * of truth for card *content*; this file is the source of truth for the
  * graph: which cards link to which, where they last settled, what's pinned,
  * and what's been removed from the board.
  */
-export interface GraphData {
+export interface PinboardData {
   /** Undirected links between cards. */
   edges: Edge[];
   /** Last-computed layout position (top-left) for each card. */
