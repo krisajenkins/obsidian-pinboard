@@ -27,9 +27,11 @@ Node 22+ is required; `flake.nix` provides `nodejs_22`, `pnpm`, and `esbuild`
 via `direnv reload`. There is no separate typecheck/lint script — `tsc` config
 in `tsconfig.json` is editor/LSP-facing only; esbuild does the actual bundling.
 
-`main.js` is the committed build artifact (Obsidian loads it directly). The
-empty `.hotreload` file signals the [Hot Reload](https://github.com/pjeby/hot-reload)
-plugin; symlink this repo into a vault's `.obsidian/plugins/` for live reload.
+`main.js` is the build artifact Obsidian loads directly, but it is **gitignored**
+— not committed. Run `pnpm run build` to (re)generate it; don't expect source
+changes to show up in version control as a `main.js` diff. The empty `.hotreload`
+file signals the [Hot Reload](https://github.com/pjeby/hot-reload) plugin; symlink
+this repo into a vault's `.obsidian/plugins/` for live reload.
 
 ## Architecture
 
