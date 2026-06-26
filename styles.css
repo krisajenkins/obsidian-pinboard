@@ -203,7 +203,9 @@
 
 .pinboard-card-heading {
   position: relative;
-  padding: 8px 30px 4px 30px;
+  /* Buttons float (position: absolute) so the title sits flush; it only
+     overlaps the pin when the pin is actually visible. */
+  padding: 8px 12px 4px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
 
   h2,
