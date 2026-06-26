@@ -8,6 +8,8 @@
     CLUSTER_GUTTER,
     EDGE_MAX_SAG,
     EDGE_SAG_RATIO,
+    FIT_MIN_SCALE,
+    FIT_PADDING,
     MAX_SCALE,
     MAX_STRETCH,
     MIN_SCALE,
@@ -17,6 +19,7 @@
   } from "../constants";
   import { computeLayout } from "../cola-layout";
   import { packComponents, stretchToAspect, type Size } from "../cluster-pack";
+  import { computeFitView, cardsBoundingBox, type SizedCard } from "../fit-view";
   import { dispatchKeymap, type Keymap } from "../keymap";
   import type { Card, CardPositions, Edge, Position, Viewport } from "../types";
   import CardView from "./CardView.svelte";
@@ -391,26 +394,27 @@
     const vh = viewportEl?.clientHeight ?? viewportHeight;
     if (cards.length === 0 || vw <= 0 || vh <= 0) return;
 
-    const PADDING = 60;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const sized: SizedCard[] = [];
     for (const card of cards) {
       const pos = displayPositions[card.heading];
       if (!pos) continue;
       const { w, h } = cardSize(card.heading);
-      minX = Math.min(minX, pos.x);
-      minY = Math.min(minY, pos.y);
-      maxX = Math.max(maxX, pos.x + w);
-      maxY = Math.max(maxY, pos.y + h);
+      sized.push({ x: pos.x, y: pos.y, w, h });
     }
-    if (minX === Infinity) return;
+    const box = cardsBoundingBox(sized);
+    if (!box) return;
 
-    const boxWidth = maxX - minX + PADDING * 2;
-    const boxHeight = maxY - minY + PADDING * 2;
-    const fitScale = clamp(Math.min(vw / boxWidth, vh / boxHeight), MIN_SCALE, MAX_SCALE);
+    const view = computeFitView(box, {
+      viewportWidth: vw,
+      viewportHeight: vh,
+      padding: FIT_PADDING,
+      minScale: FIT_MIN_SCALE,
+      maxScale: MAX_SCALE,
+    });
     smoothTransition = true;
-    scale = fitScale;
-    offsetX = (vw - boxWidth * fitScale) / 2 - (minX - PADDING) * fitScale;
-    offsetY = (vh - boxHeight * fitScale) / 2 - (minY - PADDING) * fitScale;
+    scale = view.scale;
+    offsetX = view.offsetX;
+    offsetY = view.offsetY;
   }
 
   // On the initial trigger, restore a saved viewport if we have one; otherwise

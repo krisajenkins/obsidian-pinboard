@@ -5,6 +5,16 @@ export const CARD_HEIGHT = 150;
 // Canvas zoom & interaction
 export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 3;
+
+// "Fit all" needs to zoom out further than the interactive floor: a stray card
+// far from the cluster can require a smaller scale to bring everything on
+// screen. Clamping fit up to MIN_SCALE would overflow the viewport and clip
+// both the cluster top and the stray card. This floor only stops truly
+// degenerate (kilometres-wide) boxes.
+export const FIT_MIN_SCALE = 0.02;
+
+// Empty margin (board units) left around the cards when fitting them to view.
+export const FIT_PADDING = 60;
 export const DRAG_THRESHOLD = 3;
 export const PAN_STEP = 80;
 
