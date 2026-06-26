@@ -2,6 +2,8 @@
   "name": "obsidian-pinboard",
   "version": "0.1.0",
   "description": "Obsidian plugin: force-directed pinboard for markdown headings",
+  "author": "Kris Jenkins",
+  "license": "MIT",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

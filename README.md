@@ -5,8 +5,7 @@ pinboard. You don't arrange the cards by hand — you draw **links** between the
 (like red string on a detective's corkboard) and let the layout pull related
 ideas together.
 
-It shares the document format of the
-[Scenes](../../Notes/.obsidian/plugins/obsidian-scenes) plugin, so the same
+It shares the document format of the sibling **Scenes** plugin, so the same
 `.md` file can be opened in either, but it keeps its own `.pinboard.json` sidecar
 and a completely different interaction model.
 
@@ -26,8 +25,8 @@ A plain drag doesn't move a card — it draws a link. Instead:
   link.
 - **Pin** a card (📌, top-left) to lock it in place — relayout arranges
   everything else around it.
-- **`Cmd`/`Ctrl`-drag a card** to place it exactly where you want; dropping it
-  there pins it.
+- **`Cmd`/`Ctrl`-drag a card** to place it exactly where you want; it stays put
+  and is anchored for the next relayout, then rejoins the free-flowing layout.
 - **Remove** a card from the board (−, top-right); it drops into the "Off
   board" strip and can be clicked to add it back.
 
@@ -45,12 +44,13 @@ cards are pinned, which are off the board, and the saved pan/zoom.
 | Input | Action |
 | --- | --- |
 | Drag from a card → another card | Create a link |
-| `Cmd`/`Ctrl` + drag a card | Move it to a fixed spot (pins it) |
+| `Cmd`/`Ctrl` + drag a card | Move it; anchors it for the next relayout |
 | Hover a link, click ✕ | Delete the link |
 | 📌 (top-left of card) | Pin / unpin in place |
 | − (top-right of card) | Remove card from the board |
 | Double-click a card | Jump to that section in the document |
 | Drag the background | Pan |
+| Scroll | Pan |
 | `Cmd`/`Ctrl` + scroll | Zoom |
 | Arrow keys | Pan |
 | `f` | Fit all cards to the window |
@@ -94,4 +94,10 @@ Symlink the repo into a vault's plugin directory and install the
 First pass. Known future work:
 
 - "Export to Scenes" — write the current layout into a `.scenes.json` tableau.
-- Tests for the new modules (`pinboard-store`, `cola-layout`).
+- Tests for the remaining pure modules (`cola-layout`, `card-parser`).
+
+---
+
+## License
+
+[MIT](LICENSE) © Kris Jenkins
