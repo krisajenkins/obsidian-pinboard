@@ -45,6 +45,8 @@
     oninspect?: (detail: { heading: string; line: number }) => void;
     onpositionschange?: (positions: CardPositions) => void;
     onviewportchange?: (viewport: Viewport) => void;
+    onrelayout?: () => void;
+    onfitall?: () => void;
   }
 
   let {
@@ -67,6 +69,8 @@
     oninspect,
     onpositionschange,
     onviewportchange,
+    onrelayout,
+    onfitall,
   }: Props = $props();
 
   let offsetX = $state(viewport?.offsetX ?? 0);
@@ -160,6 +164,7 @@
 
   function relayout() {
     if (cards.length === 0) return;
+    onrelayout?.();
     // Where the board sits right now — we re-anchor the new layout here so a
     // relayout never shifts the camera (anchoring to the existing centre rather
     // than the viewport centre keeps drift bounded without yanking content to
@@ -403,6 +408,7 @@
     }
     const box = cardsBoundingBox(sized);
     if (!box) return;
+    onfitall?.();
 
     const view = computeFitView(box, {
       viewportWidth: vw,

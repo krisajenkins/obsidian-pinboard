@@ -42,6 +42,8 @@
   let keydownHandler: ((e: KeyboardEvent) => void) | undefined;
 
   let rootEl: HTMLElement;
+  let relayoutBtn = $state<HTMLButtonElement>();
+  let fitBtn = $state<HTMLButtonElement>();
 
   // Keyboard shortcuts are driven from a window-level listener rather than a
   // focused element. Relying on DOM focus was fragile: panning calls
@@ -261,6 +263,22 @@
   function triggerRelayout() {
     relayoutTrigger++;
   }
+
+  // Flash a toolbar button so a relayout/fit has visible "I heard you" feedback.
+  // Canvas fires onrelayout/onfitall from the single functions both the buttons
+  // and the r/f keyboard shortcuts funnel through, so either path animates. The
+  // Web Animations API restarts cleanly on rapid presses where a CSS class would
+  // not, and runs a few pulse cycles so the "redoing the layout" beat reads.
+  function pulse(btn: HTMLButtonElement | undefined) {
+    btn?.animate(
+      [
+        { transform: "scale(1)", borderColor: "var(--background-modifier-border)", color: "var(--text-muted)" },
+        { transform: "scale(1.12)", borderColor: "var(--interactive-accent)", color: "var(--text-normal)", offset: 0.5 },
+        { transform: "scale(1)", borderColor: "var(--background-modifier-border)", color: "var(--text-muted)" },
+      ],
+      { duration: 320, iterations: 2, easing: "ease-in-out" },
+    );
+  }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -272,8 +290,8 @@
   <div class="pinboard-toolbar">
     <span class="pinboard-toolbar-title">{file.basename}</span>
     <span class="pinboard-toolbar-spacer"></span>
-    <button class="pinboard-toolbar-btn" onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
-    <button class="pinboard-toolbar-btn" onclick={fitAll} title="Fit all cards (f)">Fit</button>
+    <button class="pinboard-toolbar-btn" bind:this={relayoutBtn} onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
+    <button class="pinboard-toolbar-btn" bind:this={fitBtn} onclick={fitAll} title="Fit all cards (f)">Fit</button>
   </div>
 
   <Inbox cards={inboxCards} onplace={placeCard} onplaceall={placeAll} onremoveall={removeAll} />
@@ -301,6 +319,8 @@
       oninspect={handleInspect}
       onpositionschange={handlePositionsChange}
       onviewportchange={handleViewportChange}
+      onrelayout={() => pulse(relayoutBtn)}
+      onfitall={() => pulse(fitBtn)}
     />
   {/if}
 </div>
