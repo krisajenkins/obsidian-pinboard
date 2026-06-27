@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { App, TFile } from "obsidian";
+  import { Notice, type App, type TFile } from "obsidian";
   import { onMount, onDestroy } from "svelte";
   import { parseCards } from "../card-parser";
+  import { applyHeadingLevels } from "../heading-levels";
   import {
     COL_SPACING,
     GRID_COLS,
@@ -44,6 +45,7 @@
   let rootEl: HTMLElement;
   let relayoutBtn = $state<HTMLButtonElement>();
   let fitBtn = $state<HTMLButtonElement>();
+  let writeBtn = $state<HTMLButtonElement>();
 
   // Keyboard shortcuts are driven from a window-level listener rather than a
   // focused element. Relying on DOM focus was fragile: panning calls
@@ -264,6 +266,25 @@
     relayoutTrigger++;
   }
 
+  // Push each card's connection count back into the document as a heading
+  // level: hubs (5+ links) and orphans (0 links) become level 1, 3-4 links
+  // level 2, 1-2 links level 3. The heading *text* is left alone, so card
+  // identity — and therefore edges, positions, and pins — survives the rewrite.
+  async function writeHeadingLevels() {
+    let changed = false;
+    await app.vault.process(file, (content) => {
+      const next = applyHeadingLevels(content, allCards, pinboardData.edges);
+      changed = next !== content;
+      return next;
+    });
+    pulse(writeBtn);
+    new Notice(
+      changed
+        ? "Wrote heading levels to document"
+        : "Heading levels already match connections",
+    );
+  }
+
   // Flash a toolbar button so a relayout/fit has visible "I heard you" feedback.
   // Canvas fires onrelayout/onfitall from the single functions both the buttons
   // and the r/f keyboard shortcuts funnel through, so either path animates. The
@@ -288,6 +309,7 @@
   role="application"
 >
   <div class="pinboard-toolbar">
+    <button class="pinboard-toolbar-btn" bind:this={writeBtn} onclick={writeHeadingLevels} title="Write heading levels to document — sets each card's heading level from its connection count">➡️📄</button>
     <span class="pinboard-toolbar-title">{file.basename}</span>
     <span class="pinboard-toolbar-spacer"></span>
     <button class="pinboard-toolbar-btn" bind:this={relayoutBtn} onclick={triggerRelayout} title="Relayout (r)">Relayout</button>

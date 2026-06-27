@@ -29,6 +29,9 @@ A plain drag doesn't move a card — it draws a link. Instead:
   and is anchored for the next relayout, then rejoins the free-flowing layout.
 - **Remove** a card from the board (−, top-right); it drops into the "Off
   board" strip and can be clicked to add it back.
+- **Write to doc** stamps each card's connection count back into the markdown as
+  a heading level: hubs (5+ links) and orphans (0 links) become `#`, 3–4 links
+  `##`, and 1–2 links `###`. Orphans are promoted so they stand out at a glance.
 
 Build up the links section by section and you end up with a force-directed
 mind-map of how all your ideas relate.
@@ -49,6 +52,7 @@ cards are pinned, which are off the board, and the saved pan/zoom.
 | 📌 (top-left of card) | Pin / unpin in place |
 | − (top-right of card) | Remove card from the board |
 | Double-click a card | Jump to that section in the document |
+| ➡️📄 (top-left of toolbar) | Write to doc: set each card's heading level from its link count |
 | Drag the background | Pan |
 | Scroll | Pan |
 | `Cmd`/`Ctrl` + scroll | Zoom |
