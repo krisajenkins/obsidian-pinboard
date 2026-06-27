@@ -310,7 +310,6 @@
 >
   <div class="pinboard-toolbar">
     <button class="pinboard-toolbar-btn" bind:this={writeBtn} onclick={writeHeadingLevels} title="Write heading levels to document — sets each card's heading level from its connection count">➡️📄</button>
-    <span class="pinboard-toolbar-title">{file.basename}</span>
     <span class="pinboard-toolbar-spacer"></span>
     <button class="pinboard-toolbar-btn" bind:this={relayoutBtn} onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
     <button class="pinboard-toolbar-btn" bind:this={fitBtn} onclick={fitAll} title="Fit all cards (f)">Fit</button>
