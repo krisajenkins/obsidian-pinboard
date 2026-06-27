@@ -351,6 +351,15 @@
     onremoveedge?.({ a: edge[0], b: edge[1] });
   }
 
+  // The two cards at the ends of the hovered edge. While an edge is hovered,
+  // every other card dims so the linked pair stands out in a dense network.
+  let highlightedPair = $derived.by(() => {
+    if (hoveredEdge === null) return null;
+    const g = edgeGeometry[hoveredEdge];
+    if (!g) return null;
+    return new Set(g.edge);
+  });
+
   // ----- Pan / zoom -----
 
   function handleWheel(e: WheelEvent) {
@@ -603,6 +612,7 @@
           y={displayPositions[card.heading]?.y ?? 0}
           pinned={pinned.has(card.heading)}
           linkActive={linking !== null && linking.source !== card.heading}
+          dimmed={highlightedPair !== null && !highlightedPair.has(card.heading)}
           onlinkdrag={handleLinkDrag}
           onlinkdrop={handleLinkDrop}
           onlinkcancel={handleLinkCancel}

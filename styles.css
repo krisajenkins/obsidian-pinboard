@@ -195,6 +195,7 @@
   overflow: hidden;
   cursor: grab;
   z-index: 2;
+  transition: opacity 0.2s ease;
 
   &:not(.pinboard-card-pinned):hover {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
@@ -221,6 +222,11 @@
   &.pinboard-card-pinned {
     border-color: var(--interactive-accent);
     box-shadow: 0 0 0 1px var(--interactive-accent);
+  }
+
+  /* Dimmed while hovering an edge, to spotlight that edge's two endpoints */
+  &.pinboard-card-dimmed {
+    opacity: 0.2;
   }
 }
 

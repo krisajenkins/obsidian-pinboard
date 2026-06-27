@@ -13,6 +13,7 @@
     scale?: number;
     pinned?: boolean;
     linkActive?: boolean;
+    dimmed?: boolean;
     onlinkdrag?: (detail: { heading: string; clientX: number; clientY: number }) => void;
     onlinkdrop?: (detail: { heading: string; clientX: number; clientY: number }) => void;
     onlinkcancel?: () => void;
@@ -33,6 +34,7 @@
     scale = 1,
     pinned = false,
     linkActive = false,
+    dimmed = false,
     onlinkdrag,
     onlinkdrop,
     onlinkcancel,
@@ -141,6 +143,7 @@
   class:pinboard-card-moving={dragMode === "move" && didMove}
   class:pinboard-card-link-active={linkActive}
   class:pinboard-card-pinned={pinned}
+  class:pinboard-card-dimmed={dimmed}
   style="transform: translate({x}px, {y}px)"
   bind:clientHeight={cardHeight}
   onpointerdown={handlePointerDown}
