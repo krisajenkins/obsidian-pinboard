@@ -12,7 +12,7 @@ export default class PinboardPlugin extends Plugin {
 
     this.addCommand({
       id: "open-pinboard",
-      name: "Open Pinboard view for current file",
+      name: "Open for current file",
       checkCallback: (checking: boolean) => {
         const file = this.app.workspace.getActiveFile();
         if (!file) return false;

@@ -1,13 +1,13 @@
 # Pinboard
 
-An Obsidian plugin that turns markdown sections into cards on a force-directed
-pinboard. You don't arrange the cards by hand — you draw **links** between them
-(like red string on a detective's corkboard) and let the layout pull related
-ideas together.
+An Obsidian plugin that turns one markdown document into a board of cards, then
+lets you wire them together like red string on a detective's corkboard. You
+don't drag cards into place — you draw **links** between them and let a
+force-directed simulation pull related ideas together.
 
-It shares the document format of the sibling **Scenes** plugin, so the same
-`.md` file can be opened in either, but it keeps its own `.pinboard.json` sidecar
-and a completely different interaction model.
+Each `---`-separated section of your document becomes a card. Build up the links
+between sections and you end up with a physics-arranged map of how the ideas in
+that one document relate.
 
 ---
 
@@ -33,12 +33,32 @@ A plain drag doesn't move a card — it draws a link. Instead:
   a heading level: hubs (5+ links) and orphans (0 links) become `#`, 3–4 links
   `##`, and 1–2 links `###`. Orphans are promoted so they stand out at a glance.
 
-Build up the links section by section and you end up with a force-directed
-mind-map of how all your ideas relate.
+The markdown file is the source of truth for card *content*. A `.pinboard.json`
+sidecar stores the links, the last-computed positions, which cards are pinned,
+which are off the board, and the saved pan/zoom.
 
-The markdown file is the source of truth for card *content*. The
-`.pinboard.json` sidecar stores the links, the last-computed positions, which
-cards are pinned, which are off the board, and the saved pan/zoom.
+---
+
+## How This Differs From Similar Plugins
+
+There are several good plugins in the same neighbourhood, but Pinboard occupies
+a gap none of them quite fills. It works on the **sections of a single
+document** (not your whole vault's note graph), the relationships are ones **you
+draw by hand** as an act of thinking (not pre-existing wikilinks), and the
+arrangement is **physics-driven** (not manual placement).
+
+- **Graph-style plugins** (e.g. Juggl, Relations) apply force-directed layouts
+  too, but to the wikilink graph *between notes* across your vault. Pinboard is
+  scoped to the sections *inside one document*.
+- **Canvas-based tools** (e.g. Canvas Mindmap, the various canvas auto-layout
+  plugins) give you a freeform board of arbitrary nodes. Pinboard's cards come
+  straight from your document's sections and stay in sync with them.
+- **Corkboard plugins** let you draw links between cards, but you arrange the
+  cards yourself. In Pinboard you draw the string and the simulation does the
+  pinning.
+
+In short: *a corkboard where you draw the red string and physics arranges the
+cards, scoped to a single document.*
 
 ---
 
@@ -65,8 +85,6 @@ cards are pinned, which are off the board, and the saved pan/zoom.
 
 ## Document Format
 
-Identical to Scenes:
-
 - Sections are separated by `---` (horizontal rules); `----` (4+ dashes)
   starts a new column in the initial grid.
 - `---` inside fenced code blocks is ignored, and YAML frontmatter is skipped.
@@ -74,6 +92,19 @@ Identical to Scenes:
   (or the first non-empty line if there's no heading).
 - Cards are identified by heading text — renaming a heading is treated as
   delete + create, and links/positions for the old heading are pruned.
+
+---
+
+## Installation
+
+From within Obsidian: **Settings → Community plugins → Browse**, search for
+"Pinboard", and install. Then enable it and open any markdown file's
+**Open in Pinboard** menu item, or run the **Pinboard: Open for current file**
+command.
+
+To install manually, copy `main.js`, `manifest.json`, and `styles.css` from the
+[latest release](https://github.com/krisajenkins/obsidian-pinboard/releases)
+into `<vault>/.obsidian/plugins/pinboard/`.
 
 ---
 
@@ -93,11 +124,8 @@ Symlink the repo into a vault's plugin directory and install the
 
 ---
 
-## Status
+## Roadmap
 
-First pass. Known future work:
-
-- "Export to Scenes" — write the current layout into a `.scenes.json` tableau.
 - Tests for the remaining pure modules (`cola-layout`, `card-parser`).
 
 ---
