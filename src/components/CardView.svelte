@@ -23,6 +23,8 @@
     ontogglepin?: (detail: { heading: string }) => void;
     onremove?: (detail: { heading: string }) => void;
     onheight?: (detail: { heading: string; height: number }) => void;
+    onhoverhighlight?: (detail: { heading: string }) => void;
+    onhoverunhighlight?: () => void;
   }
 
   let {
@@ -44,6 +46,8 @@
     ontogglepin,
     onremove,
     onheight,
+    onhoverhighlight,
+    onhoverunhighlight,
   }: Props = $props();
 
   let cardHeight = $state(0);
@@ -75,7 +79,12 @@
   }
 
   function handlePointerMove(e: PointerEvent) {
-    if (!dragMode) return;
+    if (!dragMode) {
+      // Cmd/Ctrl-hover highlights this card and its links (see Canvas).
+      if (e.metaKey || e.ctrlKey) onhoverhighlight?.({ heading: card.heading });
+      else onhoverunhighlight?.();
+      return;
+    }
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (!didMove && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
@@ -97,6 +106,10 @@
     }
     dragMode = null;
     didMove = false;
+  }
+
+  function handlePointerLeave() {
+    onhoverunhighlight?.();
   }
 
   function handleLostCapture() {
@@ -149,6 +162,7 @@
   onpointerdown={handlePointerDown}
   onpointermove={handlePointerMove}
   onpointerup={handlePointerUp}
+  onpointerleave={handlePointerLeave}
   onpointercancel={handleLostCapture}
   onlostpointercapture={handleLostCapture}
   ondblclick={handleDblClick}

@@ -352,13 +352,40 @@
   }
 
   // The two cards at the ends of the hovered edge. While an edge is hovered,
-  // every other card dims so the linked pair stands out in a dense network.
+  // every other card and edge dims so the linked pair stands out in a dense
+  // network.
   let highlightedPair = $derived.by(() => {
     if (hoveredEdge === null) return null;
     const g = edgeGeometry[hoveredEdge];
     if (!g) return null;
     return new Set(g.edge);
   });
+
+  // Cmd/Ctrl-hovering a card highlights it and everything it links to, the
+  // same dimming as edge hover but for a card's whole neighbourhood.
+  let hoveredCard = $state<string | null>(null);
+
+  let highlightedNeighbourhood = $derived.by(() => {
+    if (hoveredCard === null) return null;
+    const set = new Set<string>([hoveredCard]);
+    for (const edge of edges) {
+      if (edge[0] === hoveredCard) set.add(edge[1]);
+      else if (edge[1] === hoveredCard) set.add(edge[0]);
+    }
+    return set;
+  });
+
+  // Either highlight source dims the cards and edges it leaves out. A card
+  // dims unless it's in the set; an edge dims unless both its endpoints are.
+  let highlighted = $derived(highlightedPair ?? highlightedNeighbourhood);
+
+  function cardDimmed(heading: string): boolean {
+    return highlighted !== null && !highlighted.has(heading);
+  }
+
+  function edgeDimmed(edge: Edge): boolean {
+    return highlighted !== null && !(highlighted.has(edge[0]) && highlighted.has(edge[1]));
+  }
 
   // ----- Pan / zoom -----
 
@@ -574,6 +601,7 @@
         <g
           class="pinboard-edge"
           class:pinboard-edge-hovered={hoveredEdge === i}
+          class:pinboard-edge-dimmed={edgeDimmed(g.edge)}
           role="presentation"
           onpointerenter={() => hoverEdge(i)}
           onpointerleave={unhoverEdge}
@@ -612,7 +640,9 @@
           y={displayPositions[card.heading]?.y ?? 0}
           pinned={pinned.has(card.heading)}
           linkActive={linking !== null && linking.source !== card.heading}
-          dimmed={highlightedPair !== null && !highlightedPair.has(card.heading)}
+          dimmed={cardDimmed(card.heading)}
+          onhoverhighlight={({ heading }) => (hoveredCard = heading)}
+          onhoverunhighlight={() => (hoveredCard = null)}
           onlinkdrag={handleLinkDrag}
           onlinkdrop={handleLinkDrop}
           onlinkcancel={handleLinkCancel}

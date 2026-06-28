@@ -101,6 +101,11 @@
   pointer-events: stroke;
 }
 
+/* Dimmed while a card or edge is hovered, to spotlight the related links */
+.pinboard-edge-dimmed {
+  opacity: 0.15;
+}
+
 /* The yarn itself: a deep wool red with rounded ends and a soft shadow so it
    reads as a physical string lying on top of the board. */
 .pinboard-edge-line {
