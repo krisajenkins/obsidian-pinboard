@@ -55,10 +55,21 @@ export function mergeKeymaps(...maps: Keymap[]): Keymap {
   return merged;
 }
 
+/** Arrow key names → the symbol to show for them in the help panel. */
+const ARROW_SYMBOLS: Record<string, string> = {
+  arrowleft: "←",
+  arrowup: "↑",
+  arrowdown: "↓",
+  arrowright: "→",
+};
+
+/** Display order for a collapsed arrow cluster: the inverted-T reading order. */
+const ARROW_ORDER = ["arrowleft", "arrowup", "arrowdown", "arrowright"];
+
 /**
- * Format a key string for display.  "mod+a" → "Cmd+A" (Mac) or "Ctrl+A".
- * Collapses consecutive digit keys like "1"–"9" when used with
- * `formatKeymapEntries`.
+ * Format a key string for display.  "mod+a" → "Cmd+a" (Mac) or "Ctrl+a",
+ * "arrowleft" → "←".  Collapses consecutive digit keys like "1"–"9", and
+ * consecutive arrow keys, when used with `formatKeymapEntries`.
  */
 export function formatKey(key: string, isMac: boolean): string {
   const parts = key.split("+");
@@ -72,7 +83,7 @@ export function formatKey(key: string, isMac: boolean): string {
       if (part === "mod") return isMac ? "Cmd" : "Ctrl";
       if (part === "shift") return "Shift";
       if (part === "alt") return isMac ? "Opt" : "Alt";
-      return part;
+      return ARROW_SYMBOLS[part] ?? part;
     })
     .join("+");
 }
@@ -84,7 +95,11 @@ export interface FormattedShortcut {
 
 /**
  * Convert a keymap into a display-friendly list, collapsing runs of
- * consecutive digit keys (e.g. 1–9) into a single "1–9" entry.
+ * consecutive digit keys (e.g. 1–9) into a single "1–9" entry and runs of
+ * consecutive arrow keys into a single "←↑↓→" entry.
+ *
+ * At most one run is open at a time: anything that isn't a continuation of the
+ * current run flushes it first.
  */
 export function formatKeymapEntries(
   keymap: Keymap,
@@ -95,34 +110,47 @@ export function formatKeymapEntries(
 
   let digitRun: { start: number; end: number; description: string } | null =
     null;
+  let arrowRun: { keys: string[]; descriptions: string[] } | null = null;
+
+  function flushRuns() {
+    if (digitRun) {
+      result.push(flushDigitRun(digitRun));
+      digitRun = null;
+    }
+    if (arrowRun) {
+      result.push(flushArrowRun(arrowRun));
+      arrowRun = null;
+    }
+  }
 
   for (const [key, shortcut] of entries) {
     const num = Number(key);
     if (key.length === 1 && num >= 1 && num <= 9) {
       if (digitRun && num === digitRun.end + 1) {
         digitRun.end = num;
-      } else {
-        if (digitRun) {
-          result.push(flushDigitRun(digitRun));
-        }
-        // Use a generic description, stripping the specific number
-        const desc = shortcut.description.replace(/\s*\d+$/, "");
-        digitRun = { start: num, end: num, description: desc };
+        continue;
       }
+      flushRuns();
+      // Use a generic description, stripping the specific number
+      const desc = shortcut.description.replace(/\s*\d+$/, "");
+      digitRun = { start: num, end: num, description: desc };
+    } else if (key in ARROW_SYMBOLS) {
+      if (arrowRun) {
+        arrowRun.keys.push(key);
+        arrowRun.descriptions.push(shortcut.description);
+        continue;
+      }
+      flushRuns();
+      arrowRun = { keys: [key], descriptions: [shortcut.description] };
     } else {
-      if (digitRun) {
-        result.push(flushDigitRun(digitRun));
-        digitRun = null;
-      }
+      flushRuns();
       result.push({
         key: formatKey(key, isMac),
         description: shortcut.description,
       });
     }
   }
-  if (digitRun) {
-    result.push(flushDigitRun(digitRun));
-  }
+  flushRuns();
   return result;
 }
 
@@ -134,4 +162,30 @@ function flushDigitRun(run: {
   const key =
     run.start === run.end ? String(run.start) : `${run.start}\u2013${run.end}`;
   return { key, description: run.description };
+}
+
+function flushArrowRun(run: {
+  keys: string[];
+  descriptions: string[];
+}): FormattedShortcut {
+  const key = ARROW_ORDER.filter((k) => run.keys.includes(k))
+    .map((k) => ARROW_SYMBOLS[k])
+    .join("");
+  return { key, description: sharedDescription(run.descriptions) };
+}
+
+/**
+ * Reduce several per-direction descriptions to the one thing they have in
+ * common: "Pan left"/"Pan right"/\u2026 \u2192 "Pan".  With nothing in common we keep
+ * every description rather than silently picking one.
+ */
+function sharedDescription(descriptions: string[]): string {
+  let prefix = descriptions[0] ?? "";
+  for (const desc of descriptions.slice(1)) {
+    let i = 0;
+    while (i < prefix.length && i < desc.length && prefix[i] === desc[i]) i++;
+    prefix = prefix.slice(0, i);
+  }
+  const trimmed = prefix.replace(/[\s,\u2013-]+$/, "");
+  return trimmed || descriptions.join(" / ");
 }
