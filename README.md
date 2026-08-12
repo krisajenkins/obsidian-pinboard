@@ -77,7 +77,7 @@ cards, scoped to a single document.*
 | Scroll | Pan |
 | `Cmd`/`Ctrl` + scroll | Zoom |
 | Arrow keys | Pan |
-| `f` | Fit all cards to the window |
+| `z` | Zoom to fit all cards |
 | `r` | Relayout (force-directed) |
 | `?` | Toggle the keyboard shortcuts overlay |
 

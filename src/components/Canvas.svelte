@@ -512,7 +512,7 @@
   // ----- Keyboard -----
 
   export const canvasKeymap: Keymap = new Map([
-    ["f", { description: "Fit all cards to the window", handler() { fitCards(); } }],
+    ["z", { description: "Zoom to fit all cards", handler() { fitCards(); } }],
     ["r", { description: "Relayout (force-directed)", handler() { relayout(); } }],
     ["arrowleft", { description: "Pan left", handler(e) { e.preventDefault(); offsetX += PAN_STEP; } }],
     ["arrowright", { description: "Pan right", handler(e) { e.preventDefault(); offsetX -= PAN_STEP; } }],

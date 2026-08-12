@@ -312,7 +312,7 @@
     <button class="pinboard-toolbar-btn" bind:this={writeBtn} onclick={writeHeadingLevels} title="Write heading levels to document — sets each card's heading level from its connection count">➡️📄</button>
     <span class="pinboard-toolbar-spacer"></span>
     <button class="pinboard-toolbar-btn" bind:this={relayoutBtn} onclick={triggerRelayout} title="Relayout (r)">Relayout</button>
-    <button class="pinboard-toolbar-btn" bind:this={fitBtn} onclick={fitAll} title="Fit all cards (f)">Fit</button>
+    <button class="pinboard-toolbar-btn" bind:this={fitBtn} onclick={fitAll} title="Zoom to fit all cards (z)">Zoom to Fit</button>
   </div>
 
   <Inbox cards={inboxCards} onplace={placeCard} onplaceall={placeAll} onremoveall={removeAll} />
