@@ -52,6 +52,7 @@ describe("applyHeadingLevels", () => {
       "---",
       "### Lonely",
       "nobody links here",
+      ...["a", "b", "c", "d", "e"].flatMap((h) => ["---", `### ${h}`]),
     ].join("\n");
     const cards = parseCards(content).flat();
     const edges: Edge[] = [
@@ -66,6 +67,20 @@ describe("applyHeadingLevels", () => {
     expect(out).not.toContain("### Hub");
     // Orphan jumps to level 1 so it stands out.
     expect(out).toContain("# Lonely");
+  });
+
+  it("ignores edges to cards no longer in the document", () => {
+    const content = ["### Alpha", "body", "---", "### Beta", "more"].join("\n");
+    const cards = parseCards(content).flat();
+    // The sidecar keeps edges to vanished cards; they mustn't inflate degree.
+    const edges: Edge[] = [
+      ["Alpha", "Beta"],
+      ["Alpha", "Gone"],
+      ["Alpha", "AlsoGone"],
+    ];
+    const out = applyHeadingLevels(content, cards, edges);
+    expect(out).toContain("### Alpha"); // degree 1, not 3
+    expect(out).toContain("### Beta");
   });
 
   it("preserves heading text and untouched lines", () => {

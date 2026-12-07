@@ -38,9 +38,14 @@ export function applyHeadingLevels(
   edges: Edge[],
 ): string {
   const lines = content.split("\n");
+  // Only count links between cards actually in the document: the sidecar
+  // keeps edges to cards that have vanished (see reconcileCards), and those
+  // shouldn't make a card look better-connected than the board shows.
+  const live = new Set(cards.map((c) => c.heading));
+  const liveEdges = edges.filter(([a, b]) => live.has(a) && live.has(b));
   for (const card of cards) {
     if (card.line < 0 || card.line >= lines.length) continue;
-    const level = headingLevelForDegree(degreeFor(card.heading, edges));
+    const level = headingLevelForDegree(degreeFor(card.heading, liveEdges));
     lines[card.line] = `${"#".repeat(level)} ${card.heading}`;
   }
   return lines.join("\n");

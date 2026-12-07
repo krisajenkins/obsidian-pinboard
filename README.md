@@ -90,8 +90,10 @@ cards, scoped to a single document.*
 - `---` inside fenced code blocks is ignored, and YAML frontmatter is skipped.
 - Each section becomes a card; the card heading is the first markdown heading
   (or the first non-empty line if there's no heading).
-- Cards are identified by heading text — renaming a heading is treated as
-  delete + create, and links/positions for the old heading are pruned.
+- Cards are identified by heading text. Renaming a heading in the document
+  keeps the card's links, position and pin, as long as its body text is
+  unchanged in the same save. A card that disappears from the document keeps
+  its links in the sidecar, so they come back if the heading reappears.
 
 ---
 

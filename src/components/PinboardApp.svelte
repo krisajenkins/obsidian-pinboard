@@ -17,6 +17,7 @@
     addEdge,
     defaultData,
     hideCard,
+    reconcileCards,
     removeEdge,
     showCard,
     togglePinned,
@@ -89,9 +90,15 @@
     if (saveTimer !== undefined) clearTimeout(saveTimer);
   });
 
-  // Re-parse when the markdown file changes externally.
+  // Re-parse when the markdown file changes externally. Reloads are chained
+  // so each one diffs against the cards the previous one produced: two modify
+  // events in quick succession would otherwise both snapshot the same "old"
+  // cards, and the second would fail to see the first's rename.
+  let reloadChain: Promise<void> = Promise.resolve();
   $effect(() => {
-    if (fileVersion > 0) queueMicrotask(reloadCards);
+    if (fileVersion > 0) {
+      reloadChain = reloadChain.then(reloadCards, reloadCards);
+    }
   });
 
   async function loadCards() {
@@ -100,20 +107,23 @@
   }
 
   async function reloadCards() {
-    const oldHeadings = new Set(allCards.map((c) => c.heading));
+    // Snapshot the pre-reload cards (heading + body), reparse, and carry
+    // edges/positions/pins across any renames. Entries for cards that
+    // vanished are kept, not pruned — see reconcileCards.
+    const oldCards = allCards;
     await loadCards();
-    const newHeadings = new Set(allCards.map((c) => c.heading));
+    const oldHeadings = new Set(oldCards.map((c) => c.heading));
+    const added = allCards
+      .map((c) => c.heading)
+      .filter((h) => !oldHeadings.has(h));
 
-    const removed = [...oldHeadings].filter((h) => !newHeadings.has(h));
-    const added = [...newHeadings].filter((h) => !oldHeadings.has(h));
-
-    let data = pinboardData;
-    if (removed.length === 1 && added.length === 1) {
-      data = store.renameHeading(data, removed[0], added[0]);
-    }
-    data = store.pruneDeleted(data, allCards.map((c) => c.heading));
+    const before = pinboardData;
+    let data = reconcileCards(before, oldCards, allCards);
     data = placeNewCards(data, added);
     data = seedMissing(data, visibleCards);
+    // A modify event fires on every autosave while typing in a card body;
+    // only write the sidecar when the graph itself changed.
+    if (JSON.stringify(data) === JSON.stringify(before)) return;
     pinboardData = data;
     save();
   }

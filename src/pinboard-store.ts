@@ -78,6 +78,101 @@ export function showCard(
   };
 }
 
+/** The minimal card shape `reconcileCards` needs: its heading and body. */
+export interface CardIdentity {
+  heading: string;
+  content: string;
+}
+
+function dedupe<T>(xs: T[]): T[] {
+  return [...new Set(xs)];
+}
+
+/**
+ * Rename a card everywhere it appears (positions, pins, hidden, edges).
+ *
+ * If `newHeading` already has entries — an orphan left behind by a card that
+ * vanished earlier — the renamed card's entries win for position, and the two
+ * cards' edges are merged, dropping any duplicates or self-loops that creates.
+ */
+export function renameHeading(
+  data: PinboardData,
+  oldHeading: string,
+  newHeading: string,
+): PinboardData {
+  if (oldHeading === newHeading) return data;
+  const positions = { ...data.positions };
+  if (oldHeading in positions) {
+    positions[newHeading] = positions[oldHeading];
+    delete positions[oldHeading];
+  }
+  const rename = (h: string) => (h === oldHeading ? newHeading : h);
+  const edges: Edge[] = [];
+  for (const [a, b] of data.edges) {
+    const edge: Edge = [rename(a), rename(b)];
+    if (edge[0] === edge[1]) continue;
+    if (edges.some((e) => sameEdge(e, edge))) continue;
+    edges.push(edge);
+  }
+  return {
+    ...data,
+    positions,
+    pinned: dedupe(data.pinned.map(rename)),
+    hidden: dedupe(data.hidden.map(rename)),
+    edges,
+  };
+}
+
+/**
+ * Reconcile the sidecar against a reloaded document, carrying a card's
+ * edges, position, pin and hidden state across a heading rename.
+ *
+ * Cards have no stable ID — identity is the heading text — so a rename looks
+ * like one card vanishing and another appearing. We pair them up by body:
+ * a removed card and an added card are the same card if their content is
+ * byte-identical, and that content is unique among the removed cards and
+ * among the added ones (so two empty-bodied cards can't be confused).
+ * Matching by content rather than "exactly one gone, one new" means several
+ * renames landing in one save are all caught, and a delete plus an unrelated
+ * add is never mistaken for a rename.
+ *
+ * Entries for cards that are no longer in the document are deliberately
+ * *kept*, not pruned. A missing card has not necessarily been deleted:
+ * Obsidian autosaves mid-edit (an unclosed code fence swallowing every
+ * separator below it, a section cut but not yet pasted), and pruning then
+ * would silently destroy every link those cards had. Orphaned entries are
+ * inert — layout, packing and rendering only consider edges between live
+ * cards — and if the heading comes back, so do its links.
+ */
+export function reconcileCards(
+  data: PinboardData,
+  oldCards: readonly CardIdentity[],
+  newCards: readonly CardIdentity[],
+): PinboardData {
+  const oldHeadings = new Set(oldCards.map((c) => c.heading));
+  const newHeadings = new Set(newCards.map((c) => c.heading));
+  const removed = oldCards.filter((c) => !newHeadings.has(c.heading));
+  const added = newCards.filter((c) => !oldHeadings.has(c.heading));
+
+  const byContent = (cards: CardIdentity[]) => {
+    const groups = new Map<string, CardIdentity[]>();
+    for (const c of cards) {
+      groups.set(c.content, [...(groups.get(c.content) ?? []), c]);
+    }
+    return groups;
+  };
+  const removedByContent = byContent(removed);
+  const addedByContent = byContent(added);
+
+  let result = data;
+  for (const [content, [from, ...moreFrom]] of removedByContent) {
+    const to = addedByContent.get(content);
+    if (moreFrom.length > 0 || to?.length !== 1) continue;
+    result = renameHeading(result, from.heading, to[0].heading);
+  }
+  return result;
+}
+
 export class PinboardStore {
   constructor(private app: App) {}
 
@@ -108,41 +203,6 @@ export class PinboardStore {
   async save(mdFilePath: string, data: PinboardData): Promise<void> {
     const path = this.sidecarPath(mdFilePath);
     await this.app.vault.adapter.write(path, JSON.stringify(data, null, 2));
-  }
-
-  /** Rename a card key everywhere it appears (positions, pins, hidden, edges). */
-  renameHeading(
-    data: PinboardData,
-    oldHeading: string,
-    newHeading: string,
-  ): PinboardData {
-    const positions = { ...data.positions };
-    if (oldHeading in positions) {
-      positions[newHeading] = positions[oldHeading];
-      delete positions[oldHeading];
-    }
-    const rename = (h: string) => (h === oldHeading ? newHeading : h);
-    return {
-      ...data,
-      positions,
-      pinned: data.pinned.map(rename),
-      hidden: data.hidden.map(rename),
-      edges: data.edges.map(([a, b]) => [rename(a), rename(b)] as Edge),
-    };
-  }
-
-  /** Drop any references to cards no longer present in the document. */
-  pruneDeleted(data: PinboardData, liveHeadings: string[]): PinboardData {
-    const live = new Set(liveHeadings);
-    return {
-      ...data,
-      positions: Object.fromEntries(
-        Object.entries(data.positions).filter(([h]) => live.has(h)),
-      ),
-      pinned: data.pinned.filter((h) => live.has(h)),
-      hidden: data.hidden.filter((h) => live.has(h)),
-      edges: data.edges.filter(([a, b]) => live.has(a) && live.has(b)),
-    };
   }
 
   async renameSidecar(oldMdPath: string, newMdPath: string): Promise<void> {

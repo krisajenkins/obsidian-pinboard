@@ -1,11 +1,12 @@
-import type { App } from "obsidian";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   addEdge,
   defaultData,
-  PinboardStore,
   hideCard,
+  reconcileCards,
   removeEdge,
+  renameHeading,
   sameEdge,
   setPinned,
   showCard,
@@ -16,9 +17,6 @@ import type { PinboardData } from "./types";
 function data(overrides: Partial<PinboardData> = {}): PinboardData {
   return { ...defaultData(), ...overrides };
 }
-
-// renameHeading / pruneDeleted don't touch `app`, so a bare instance is fine.
-const store = new PinboardStore(undefined as unknown as App);
 
 describe("sameEdge", () => {
   it("treats edges as unordered", () => {
@@ -140,7 +138,7 @@ describe("renameHeading", () => {
       hidden: ["z"],
       positions: { old: { x: 1, y: 2 }, x: { x: 0, y: 0 } },
     });
-    const out = store.renameHeading(start, "old", "new");
+    const out = renameHeading(start, "old", "new");
     expect(out.positions.new).toEqual({ x: 1, y: 2 });
     expect(out.positions.old).toBeUndefined();
     expect(out.pinned).toEqual(["new"]);
@@ -149,23 +147,181 @@ describe("renameHeading", () => {
       ["y", "new"],
     ]);
   });
-});
 
-describe("pruneDeleted", () => {
-  it("drops references to headings no longer present", () => {
+  it("merges onto an orphaned heading without duplicates or self-loops", () => {
     const start = data({
       edges: [
-        ["a", "b"],
-        ["b", "gone"],
+        ["old", "x"],
+        ["new", "x"],
+        ["old", "new"],
+        ["new", "y"],
       ],
-      pinned: ["a", "gone"],
-      hidden: ["dead"],
-      positions: { a: { x: 0, y: 0 }, gone: { x: 1, y: 1 } },
+      pinned: ["old", "new"],
+      positions: { old: { x: 1, y: 1 }, new: { x: 9, y: 9 } },
     });
-    const out = store.pruneDeleted(start, ["a", "b"]);
-    expect(out.edges).toEqual([["a", "b"]]);
-    expect(out.pinned).toEqual(["a"]);
-    expect(out.hidden).toEqual([]);
-    expect(out.positions).toEqual({ a: { x: 0, y: 0 } });
+    const out = renameHeading(start, "old", "new");
+    expect(out.edges).toEqual([
+      ["new", "x"],
+      ["new", "y"],
+    ]);
+    expect(out.pinned).toEqual(["new"]);
+    expect(out.positions).toEqual({ new: { x: 1, y: 1 } });
+  });
+
+  it("is the identity when the heading is unchanged", () => {
+    const start = data({ edges: [["a", "b"]] });
+    expect(renameHeading(start, "a", "a")).toBe(start);
+  });
+});
+
+describe("reconcileCards", () => {
+  const card = (heading: string, content = `body of ${heading}`) => ({
+    heading,
+    content,
+  });
+
+  it("carries edges, position, pin and hidden state across a rename", () => {
+    const start = data({
+      edges: [["A", "B"]],
+      positions: { A: { x: 1, y: 2 }, B: { x: 3, y: 4 } },
+      pinned: ["A"],
+      hidden: ["A"],
+    });
+    const out = reconcileCards(
+      start,
+      [card("A", "same body"), card("B")],
+      [card("A2", "same body"), card("B")],
+    );
+    expect(out.edges).toEqual([["A2", "B"]]);
+    expect(out.positions).toEqual({ A2: { x: 1, y: 2 }, B: { x: 3, y: 4 } });
+    expect(out.pinned).toEqual(["A2"]);
+    expect(out.hidden).toEqual(["A2"]);
+  });
+
+  it("catches several renames landing in one save", () => {
+    const start = data({
+      edges: [
+        ["A", "B"],
+        ["B", "C"],
+      ],
+    });
+    const out = reconcileCards(
+      start,
+      [card("A", "a"), card("B", "b"), card("C", "c")],
+      [card("A2", "a"), card("B2", "b"), card("C", "c")],
+    );
+    expect(out.edges).toEqual([
+      ["A2", "B2"],
+      ["B2", "C"],
+    ]);
+  });
+
+  it("does not treat a delete plus an unrelated add as a rename", () => {
+    const start = data({ edges: [["A", "B"]] });
+    const out = reconcileCards(
+      start,
+      [card("A", "old body"), card("B")],
+      [card("Z", "new body"), card("B")],
+    );
+    expect(out).toBe(start);
+  });
+
+  it("refuses to guess when bodies are ambiguous", () => {
+    const start = data({
+      edges: [
+        ["A", "C"],
+        ["B", "C"],
+      ],
+    });
+    // Two empty-bodied cards renamed at once: which went where?
+    const out = reconcileCards(
+      start,
+      [card("A", ""), card("B", ""), card("C")],
+      [card("X", ""), card("Y", ""), card("C")],
+    );
+    expect(out).toBe(start);
+  });
+
+  it("keeps entries for cards that vanished, so they return intact", () => {
+    // e.g. an unclosed code fence mid-edit swallows card B for one autosave.
+    const start = data({
+      edges: [["A", "B"]],
+      positions: { A: { x: 0, y: 0 }, B: { x: 5, y: 5 } },
+    });
+    const gone = reconcileCards(start, [card("A"), card("B")], [card("A")]);
+    expect(gone).toBe(start);
+    const back = reconcileCards(gone, [card("A")], [card("A"), card("B")]);
+    expect(back).toBe(start);
+  });
+
+  it("follows a heading through keystroke-by-keystroke edits", () => {
+    const steps = ["Plan", "Pla", "Plans", "Plans for Q1"];
+    let d = data({ edges: [["Plan", "Other"]] });
+    for (let i = 1; i < steps.length; i++) {
+      d = reconcileCards(
+        d,
+        [card(steps[i - 1], "body"), card("Other")],
+        [card(steps[i], "body"), card("Other")],
+      );
+    }
+    expect(d.edges).toEqual([["Plans for Q1", "Other"]]);
+  });
+
+  it("never changes anything when the headings are unchanged", () => {
+    const cards = fc.uniqueArray(
+      fc.record({ heading: fc.string(), content: fc.string() }),
+      { selector: (c) => c.heading },
+    );
+    fc.assert(
+      fc.property(cards, fc.array(fc.string()), (cs, bodies) => {
+        const edited = cs.map((c, i) => ({
+          ...c,
+          content: bodies[i] ?? c.content,
+        }));
+        const start = data({ edges: [["a", "b"]], pinned: ["a"] });
+        expect(reconcileCards(start, cs, edited)).toBe(start);
+      }),
+    );
+  });
+
+  it("preserves the number of live links across any set of renames", () => {
+    // Distinct headings with distinct bodies, a random graph over them, and
+    // a random subset renamed: every edge should survive under new names.
+    const arb = fc
+      .uniqueArray(fc.string({ minLength: 1 }), { minLength: 2, maxLength: 8 })
+      .chain((headings) =>
+        fc.record({
+          headings: fc.constant(headings),
+          edges: fc.uniqueArray(
+            fc
+              .tuple(
+                fc.nat({ max: headings.length - 1 }),
+                fc.nat({ max: headings.length - 1 }),
+              )
+              .filter(([a, b]) => a < b),
+            { selector: ([a, b]) => `${a},${b}` },
+          ),
+          renamed: fc.array(fc.boolean(), {
+            minLength: headings.length,
+            maxLength: headings.length,
+          }),
+        }),
+      );
+    fc.assert(
+      fc.property(arb, ({ headings, edges, renamed }) => {
+        // Suffix guarantees new names never collide with old ones.
+        const newName = (i: number) =>
+          renamed[i] ? `${headings[i]}\u0000renamed` : headings[i];
+        const before = headings.map((h, i) => card(h, `body ${i}`));
+        const after = headings.map((_, i) => card(newName(i), `body ${i}`));
+        const start = data({
+          edges: edges.map(([a, b]) => [headings[a], headings[b]]),
+        });
+        const out = reconcileCards(start, before, after);
+        expect(out.edges).toEqual(
+          edges.map(([a, b]) => [newName(a), newName(b)]),
+        );
+      }),
+    );
   });
 });

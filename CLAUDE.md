@@ -38,9 +38,12 @@ this repo into a vault's `.obsidian/plugins/` for live reload.
 **Two sources of truth.** The markdown `.md` file owns card *content*; a
 `<file>.pinboard.json` sidecar owns the *graph* (edges, last-computed
 positions, pinned set, hidden set, viewport). Cards are identified by their
-heading text — there are no stable IDs, so renaming a heading is delete +
-create, and stale sidecar references are pruned. This identity-by-heading
-choice drives most of the reconciliation logic.
+heading text — there are no stable IDs, so a rename looks like delete +
+create. `reconcileCards` pairs a vanished heading with a new one when their
+bodies are identical (and unique), and rewrites the sidecar to follow;
+references to vanished cards are kept, not pruned, because autosave can
+catch the document mid-edit. This identity-by-heading choice drives most of
+the reconciliation logic.
 
 **Layers, outermost to innermost:**
 
@@ -63,7 +66,7 @@ choice drives most of the reconciliation logic.
   see the comment in `PinboardApp.svelte`.
 - Pure logic modules (the parts worth unit-testing):
   - `pinboard-store.ts` — sidecar load/save plus pure transforms (`addEdge`,
-    `hideCard`, `renameHeading`, `pruneDeleted`, …) over immutable
+    `hideCard`, `renameHeading`, `reconcileCards`, …) over immutable
     `PinboardData`. Edges are undirected; `sameEdge` treats `[a,b]==[b,a]`.
   - `card-parser.ts` + `section-utils.ts` — split a document into a grid of
     cards. `---` separates sections; `----` (4+ dashes) starts a new column;
